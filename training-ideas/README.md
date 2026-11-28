@@ -92,10 +92,56 @@ These are inherited checkpoint slot names; the right view is a tripod view
 in both the dataset and the rehearsal. Actor loading fails on a feature mismatch.
 
 If the Modal environment has a `wandb-secret` with a `WANDB_API_KEY`,
-new training runs also log hyperparameters and loss to the W&B project
-`rc-pi0-finetune`. Create the secret in [Modal](https://modal.com/secrets)
-to enable it. W&B does not receive the checkpoints or data; the Modal
-volume retains the CSV, PNG and weights even without W&B.
+rank 0 logs hyperparameters, loss, learning rate, gradient norm, samples/s,
+GPU memory and checkpoint events to the W&B project `rc-pi0-finetune`.
+Single-GPU training can run without that secret; distributed training requires
+it. W&B does not receive weights or data.
+
+### Distributed pi0 training
+
+On one eight-GPU Modal node, `--batch-size` is per GPU. To run 2,500 updates
+at global batch 128, with a checkpoint every 500 updates:
+
+```sh
+modal run --detach training-ideas/modal_app/pi0_finetune_app.py \
+  --run-id pi0-real-93-run2 --nodes 1 --batch-size 16 --steps 2500 \
+  --save-freq 500 --peak-lr 0.0001 --warmup 200
+```
+
+Use `RC_PI0_MULTINODE=1`, `--nodes 2` and `--batch-size 8` for the same
+global batch on two eight-GPU nodes, if the workspace has capacity for 16
+concurrent GPUs. Probe with a different run ID and, for example, `--steps 20
+--save-freq 10 --warmup 2` first. The cosine schedule falls to one tenth of
+the peak LR. The volume keeps each policy under
+`training/checkpoints/<step>/pretrained_model/`, the final export under
+`weights/pi0/`, and rank-zero-node device samples in `gpu.csv`.
+
+### Combined-data pi0.5 training
+
+Pass `--pi05` to start from `lerobot/pi05_base` at
+`22c30e5b34f9e7ab738b1b34fc2fc5ecfe2d28f0` and train on the pinned
+93 real episodes plus the 20 M1 simulated bolt-to-tray episodes. The app
+merges the sources on the Modal volume, preserves their instructions,
+and fits seven-value state/action quantiles on the 26,621 combined
+frames. It does not publish the dataset or weights to Hugging Face.
+
+```sh
+modal run --detach training-ideas/modal_app/pi0_finetune_app.py \
+  --pi05 --nodes 1 --run-id pi05-real93-m1-run2-smoke --steps 20 \
+  --batch-size 16 --save-freq 20 --warmup 2 --wait
+
+modal run --detach training-ideas/modal_app/pi0_finetune_app.py \
+  --pi05 --nodes 1 --run-id pi05-real93-m1-run2 --steps 2500 \
+  --batch-size 16 --save-freq 500 --peak-lr 0.0001 --warmup 200
+```
+
+The full run uses eight A100-80GB GPUs, 16 examples per GPU, and 16-step
+absolute-action chunks. It freezes PaliGemma and trains the action
+expert and projections. Artifacts live under
+`rc-hackathon-data:/pi0-finetune/pi05-real93-m1-run2/`, with a final
+export in `weights/pi05/` and the tokenizer in `weights/paligemma_tokenizer/`.
+The existing pi0 submission needs a separate pi0.5 actor before it can
+use this checkpoint.
 
 ### 1. Local unit & contract tests
 ```sh

@@ -9,7 +9,18 @@ from inference.actors.pi0 import Pi0Actor
 from inference.actors.ur12e_limits import endpoint_speeds
 from inference.config import load_config
 from inference.interfaces import HOME_Q
-from scripts.train_pi0 import plot_curve, start_wandb
+from scripts.merge_pi05_datasets import numeric_stats
+from scripts.train_pi0 import main, plot_curve, start_wandb, wandb_metrics
+
+
+def test_pi05_normalization_fits_quantiles_to_combined_frames() -> None:
+    real = np.zeros((9, 7))
+    sim = np.broadcast_to(np.arange(1, 8), (1, 7))
+    stats = numeric_stats(np.concatenate([real, sim]))
+    assert stats["count"] == [10]
+    assert stats["q01"] == [0.0] * 7
+    assert stats["q99"] == pytest.approx(sim[0] * 0.91)
+    assert stats["mean"] == pytest.approx(sim[0] * 0.10)
 
 
 def test_finetuned_camera_keys_are_explicit_and_match_checkpoint() -> None:
@@ -105,3 +116,24 @@ def test_wandb_starts_only_with_a_key_and_uses_training_metadata(monkeypatch) ->
     assert kwargs["name"] == "seed-0"
     assert kwargs["config"] == {"steps": 3000, "batch_size": 8}
     assert not kwargs["save_code"]
+
+
+def test_nonzero_training_rank_does_not_write_loss_artifacts(tmp_path, monkeypatch) -> None:
+    calls = []
+    monkeypatch.setenv("RANK", "8")
+    monkeypatch.setattr(sys, "argv", ["train_pi0.py", str(tmp_path), "--steps=20"])
+    monkeypatch.setitem(sys.modules, "lerobot.scripts.lerobot_train", SimpleNamespace(
+        main=lambda: calls.append(sys.argv[1:]),
+    ))
+    monkeypatch.setitem(sys.modules, "lerobot.utils.logging_utils", SimpleNamespace(MetricsTracker=object))
+
+    main()
+
+    assert calls == [["--steps=20"]]
+    assert not list(tmp_path.iterdir())
+
+
+def test_wandb_metrics_preserve_trainer_window_averages() -> None:
+    values = {"loss": 0.04, "lr": 2.5e-5, "grad_norm": 1.6, "samples_per_s": 35.0, "gpu_mem_gb": 20.57}
+    tracker = SimpleNamespace(metrics={name: SimpleNamespace(avg=value) for name, value in values.items()})
+    assert wandb_metrics(tracker) == {f"train_{name}": value for name, value in values.items()}
