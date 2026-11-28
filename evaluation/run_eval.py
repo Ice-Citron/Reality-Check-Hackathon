@@ -44,7 +44,7 @@ def engine_image(url, supplied):
     raise ValueError("Cannot identify engine image. Supply --engine-image-id.")
 
 
-def parse_args():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-set", required=True,
                         choices=["screening", "full", "holdout", "hunt"])
@@ -68,7 +68,7 @@ def parse_args():
                         help="Practice the last commit of a dirty repo")
     parser.add_argument("--max-steps", type=int,
                         help="Screening diagnostic only, excludes estimates")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.seed_set == "holdout" and not args.i_mean_holdout:
         parser.error("holdout requires --i-mean-holdout")
     if args.repo and not args.weights_dir:
@@ -215,6 +215,9 @@ def run(args):
                     env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
                     stdout=raw, stderr=log, check=False)
             meta["returncode"] = result.returncode
+            if result.returncode and not (folder / "raw.json").stat().st_size:
+                raise ValueError(f"Practice exited {result.returncode}. "
+                                 f"See {folder / 'stderr.log'}")
             payload = load_json(folder / "raw.json")
             rows = payload["episodes"]
             index_episodes(meta, rows)
@@ -234,6 +237,7 @@ def run(args):
             meta["end_time"] = utc_now().isoformat()
             save_json(meta_path, meta)
     print(f"{len(rows)} episodes archived ({label})")
+    return folder
 
 
 if __name__ == "__main__":
