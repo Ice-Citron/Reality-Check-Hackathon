@@ -1,0 +1,8 @@
+  task          seed  result            steps   points  notes
+  bolt_to_tray     2  no success         1200     0.00
+      room=industrial_bay; peak CPU RSS=9251.31 MiB; GPU device=17379.0 MiB
+Load/warmup: {'readyz_s': 140.69, 'warmup_s': 0.94, 'warmup_acts': 3}
+/act timing:
+  /act calls    75 calls, p50 301.2 ms, p95 310.0 ms, max 312.2 ms
+  /act per rep  median 22.7 s, max 22.7 s of the 90 s judged budget (1 repetitions)
+VERDICT: public mean 0.00 pts · 1 repetition · 0 with clamps · 0 safety notices

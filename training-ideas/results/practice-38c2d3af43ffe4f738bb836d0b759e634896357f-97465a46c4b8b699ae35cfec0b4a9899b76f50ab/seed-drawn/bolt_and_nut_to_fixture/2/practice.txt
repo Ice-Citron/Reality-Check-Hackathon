@@ -1,0 +1,8 @@
+  task                     seed  result            steps   points  notes
+  bolt_and_nut_to_fixture     2  no success         1200     0.00
+      room=industrial_bay; peak CPU RSS=9365.38 MiB; GPU device=17189.0 MiB
+Load/warmup: {'readyz_s': 154.4, 'warmup_s': 1.83, 'warmup_acts': 3}
+/act timing:
+  /act calls    75 calls, p50 310.0 ms, p95 322.0 ms, max 324.3 ms
+  /act per rep  median 23.0 s, max 23.0 s of the 90 s judged budget (1 repetitions)
+VERDICT: public mean 0.00 pts · 1 repetition · 0 with clamps · 0 safety notices

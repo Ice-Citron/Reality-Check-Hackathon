@@ -1,0 +1,9 @@
+  task                     seed  result            steps   points  notes
+  bolt_and_nut_to_fixture     3  no success         1200     0.00
+would trigger a safety stop on the real arm: TCP force peak 427 N (limit 150 N)
+      room=workshop; peak CPU RSS=9366.01 MiB; GPU device=17569.0 MiB
+Load/warmup: {'readyz_s': 118.52, 'warmup_s': 0.89, 'warmup_acts': 3}
+/act timing:
+  /act calls    75 calls, p50 244.8 ms, p95 246.6 ms, max 248.4 ms
+  /act per rep  median 18.4 s, max 18.4 s of the 90 s judged budget (1 repetitions)
+VERDICT: public mean 0.00 pts · 1 repetition · 0 with clamps · 1 safety notice
