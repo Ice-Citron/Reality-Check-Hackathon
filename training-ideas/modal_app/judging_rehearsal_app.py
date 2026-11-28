@@ -1,4 +1,4 @@
-"""Stage public weights and run the two public Reality Check tasks offline on Modal."""
+"""Run the two public Reality Check tasks offline with pinned or fine-tuned weights."""
 
 from __future__ import annotations
 
@@ -25,7 +25,12 @@ DATASET = "w3joe/reality-check-dataset"
 DATASET_REVISION = "39a058fa0a71ab0ae60dbdc14a83bab9e4964551"
 VOLUME = "rc-hackathon-data"
 RESULTS_VOLUME = "rc-judging-rehearsal-runs"
-WEIGHTS_PATH = f"/judging-rehearsal/weights/{REVISION}"
+FINETUNE_RUN_ID = os.environ.get("RC_REHEARSAL_FINETUNE_RUN_ID", "")
+if FINETUNE_RUN_ID and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", FINETUNE_RUN_ID):
+    raise ValueError("RC_REHEARSAL_FINETUNE_RUN_ID must be a valid fine-tuning run ID")
+WEIGHTS_PATH = (
+    f"/pi0-finetune/{FINETUNE_RUN_ID}/weights" if FINETUNE_RUN_ID else f"/judging-rehearsal/weights/{REVISION}"
+)
 GPU = os.environ.get("RC_REHEARSAL_GPU", "A100-80GB")
 app = modal.App("rc-judging-rehearsal")
 staging_app = modal.App("rc-judging-rehearsal-stage")
@@ -55,7 +60,12 @@ rehearsal_image = (
 def stage() -> dict:
     from huggingface_hub import hf_hub_download, snapshot_download
 
-    snapshot_download(MODEL, revision=REVISION, local_dir="/vol" + WEIGHTS_PATH, token=False)
+    if FINETUNE_RUN_ID:
+        if not (Path("/vol" + WEIGHTS_PATH) / "training_metadata.json").is_file():
+            raise FileNotFoundError(f"Fine-tuning has not produced a checkpoint at {WEIGHTS_PATH}")
+    else:
+        snapshot_download(MODEL, revision=REVISION, local_dir="/vol" + WEIGHTS_PATH, token=False)
+        volume.commit()
     annotation = hf_hub_download(
         DATASET, "annotations/task_classifications.json", repo_type="dataset", revision=DATASET_REVISION, token=False,
     )
@@ -73,7 +83,6 @@ def stage() -> dict:
             "dataset_task": task,
             "url": f"https://huggingface.co/datasets/{DATASET}/blob/{DATASET_REVISION}/{example}",
         })
-    volume.commit()
     return examples
 
 
@@ -93,6 +102,9 @@ def evaluate(run_id: str, seeds: list[int], examples: dict, disable_planner: boo
     output.mkdir()
     metadata = {"model": MODEL, "revision": REVISION, "policy_image": IMAGE_REF, "gpu": GPU,
                 "dataset": DATASET, "dataset_revision": DATASET_REVISION, "dataset_examples": examples}
+    if FINETUNE_RUN_ID:
+        training = json.loads(Path("/weights/training_metadata.json").read_text())
+        metadata.update(model=training["base_model"], revision=training["base_revision"], checkpoint=training)
     argv = ["/opt/rehearsal-venv/bin/python", "/opt/rehearsal/run.py", str(output),
             "--seeds", ",".join(map(str, seeds)), "--metadata", json.dumps(metadata)]
     if disable_planner:
@@ -114,6 +126,7 @@ def main(reps: int = 1, run_id: str = "", disable_planner: bool = False) -> None
     examples = stage.remote()
     print(f"Artifacts: modal volume get {RESULTS_VOLUME} /{run_id} ./rehearsal_videos", flush=True)
     result = evaluate.remote(
-        run_id, list(range(reps)), examples, disable_planner or os.environ.get("RC_DISABLE_PLANNER") == "1",
+        run_id, list(range(reps)), examples,
+        disable_planner or bool(FINETUNE_RUN_ID) or os.environ.get("RC_DISABLE_PLANNER") == "1",
     )
     print(json.dumps(result, indent=2))

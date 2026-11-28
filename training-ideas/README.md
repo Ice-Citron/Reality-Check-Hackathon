@@ -57,6 +57,46 @@ contract there would require a separate port and would not recreate the MuJoCo s
 
 See [shared rehearsal results](results/) for the recorded episodes and video viewer.
 
+### Fine-tune pi0 and rehearse its checkpoint
+
+The training app pins the historical 93-episode, 20 Hz release
+(`2eb5cd59`); the newer participant release has 90 episodes. It trains on
+the dataset's absolute joint targets and gripper command with a 16-step
+horizon and saves the dataset mean/std in the policy processors. The actor
+converts the denormalized absolute targets into per-step deltas, clamps them
+to ±0.05 rad, and prelimits TCP and elbow speed using the standard UR12e
+and Robotiq geometry. The gripper remains an absolute target in `[0, 1]`.
+
+```sh
+modal run --detach training-ideas/modal_app/pi0_finetune_app.py --run-id pi0-real-93-seed-0
+modal volume get rc-hackathon-data /pi0-finetune/pi0-real-93-seed-0/training_curve.png .
+
+# After the training call finishes:
+RC_REHEARSAL_FINETUNE_RUN_ID=pi0-real-93-seed-0 \
+  modal run --detach training-ideas/modal_app/judging_rehearsal_app.py::app.main \
+  --run-id pi0-real-93-seed-0-actor-only --reps 1 --disable-planner
+modal volume get rc-judging-rehearsal-runs /pi0-real-93-seed-0-actor-only ./rehearsal_videos
+```
+
+Use a new run ID for each training or rehearsal run. Training outputs are stored under
+`/pi0-finetune/<run-id>/` on `rc-hackathon-data`: the checkpoint to rehearse
+is `weights/pi0/`, with curve data in `training_curve.csv` and
+`training_curve.png`. The offline fine-tuned rehearsal bypasses Qwen and
+passes each episode's task instruction directly to pi0, including the correct
+bolt or washer instruction for the tray variant. It uses the pinned PaliGemma
+tokenizer and does not upload weights to Hugging Face.
+
+Training and rehearsal map the left, wrist, and right views explicitly to
+`base_0_rgb`, `left_wrist_0_rgb`, and `right_wrist_0_rgb`, respectively.
+These are inherited checkpoint slot names; the right view is a tripod view
+in both the dataset and the rehearsal. Actor loading fails on a feature mismatch.
+
+If the Modal environment has a `wandb-secret` with a `WANDB_API_KEY`,
+new training runs also log hyperparameters and loss to the W&B project
+`rc-pi0-finetune`. Create the secret in [Modal](https://modal.com/secrets)
+to enable it. W&B does not receive the checkpoints or data; the Modal
+volume retains the CSV, PNG and weights even without W&B.
+
 ### 1. Local unit & contract tests
 ```sh
 PYTHONPATH=training-ideas:rc_sdk pytest training-ideas/tests/test_pipeline.py -v
