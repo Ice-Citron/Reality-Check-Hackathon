@@ -1,0 +1,35 @@
+Reality Check practice: optional, never a submission prerequisite.
+WARNING: HEAD is on branch 'data/synth', a moving ref; submissions pin the commit it resolves to when you submit.
+no --model: practicing the local weights in --weights-dir; provenance records no model id. A submission needs a public Hugging Face model link.
+release manifest: /home/rucha/hackathon/Reality-Check-Hackathon/reality-check-practice/runtime/release.json (rc-policy-v13, image manifest sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99)
+Checks: repository: no findings
+Checks: model snapshot: no findings
+Checks: numeric formats: no findings
+Provenance (what this practice run used)
+  Git commit:             f156e91c54c4cc65d80289fe06b3255ee91c70fa
+  HF snapshot:            none (local weights, no model id)
+  Weights:                /tmp/example-weights (--weights-dir)
+  Image platform digest:  sha256:35798e9e7beb1bad67e375b3b8b6ad4173672dd4bd72c33e182bfba9ea3850f4
+  Image manifest digest:  sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99
+  Submission tree hash:   sha256:14a8b9e94be517052f03c60e137e1f495d82967e49512484400e3a59225df02b
+PRACTICE RESULT: functional check on x86_64 host, GPU: all, image linux/amd64. It is not proof of judged RTX PRO 6000 behavior, timing or memory, and not a hidden-task score. Practice is optional and never a submission prerequisite.
+waiting for policy /healthz and /readyz ...
+warmup act 1/3
+warmup act 2/3
+warmup act 3/3
+  task                     seed  result            steps   points  notes
+  bolt_to_tray                0  no success         1200     0.00
+  bolt_to_tray                1  no success         1200     0.00
+  bolt_and_nut_to_fixture     0  no success         1200     0.00
+  bolt_and_nut_to_fixture     1  no success         1200     0.00
+Public task means:
+  bolt_to_tray                0.00 pts
+  bolt_and_nut_to_fixture     0.00 pts
+Resource summary (this machine, not the judging hardware):
+  load          ready after 2.2 s (policy start to the first warmup /act; judged startup plus warmup allows 1800 s per policy start, paid again for each task)
+  peak memory   311 MiB combined (CPU 311 MiB + GPU 0 MiB, sampled every 1 s) (judged limit 100g combined CPU + GPU)
+  /act calls    4800 calls, p50 1.8 ms, p95 3.1 ms, max 7.6 ms
+  /act per rep  median 2.4 s, max 2.6 s of the 90 s judged budget (4 repetitions)
+PRACTICE RESULT: functional check on x86_64 host, GPU: all, image linux/amd64. It is not proof of judged RTX PRO 6000 behavior, timing or memory, and not a hidden-task score. Practice is optional and never a submission prerequisite.
+VERDICT: public mean 0.00 pts · 4 repetitions · 0 with clamps · 0 safety notices
+{"scorer": "engine-v2", "total": 0.0, "breakdown": {"bolt_to_tray": 0.0, "bolt_and_nut_to_fixture": 0.0}, "episodes": [{"task": "bolt_to_tray", "seed": 0, "success": false, "score": 0.0, "steps": 1200, "quality": 0.0, "quality_limit": null, "end_reason": null, "failure_code": null, "clamps": {}, "held": {}, "act": {"calls": 1200, "total_s": 2.176, "p50_ms": 1.6, "p95_ms": 2.8}, "safety_peaks": {"tcp_force_n": 0.0, "momentum_kg_m_s": 0.01948063165963809, "power_w": 0.0004127740245580927}}, {"task": "bolt_to_tray", "seed": 1, "success": false, "score": 0.0, "steps": 1200, "quality": 0.0, "quality_limit": null, "end_reason": null, "failure_code": null, "clamps": {}, "held": {}, "act": {"calls": 1200, "total_s": 2.368, "p50_ms": 1.8, "p95_ms": 3.0}, "safety_peaks": {"tcp_force_n": 0.0, "momentum_kg_m_s": 0.01948063165963809, "power_w": 0.0004127740245580927}}, {"task": "bolt_and_nut_to_fixture", "seed": 0, "success": false, "score": 0.0, "steps": 1200, "quality": 0.0, "quality_limit": null, "end_reason": null, "failure_code": null, "clamps": {}, "held": {}, "act": {"calls": 1200, "total_s": 2.324, "p50_ms": 1.8, "p95_ms": 2.9}, "safety_peaks": {"tcp_force_n": 0.0, "momentum_kg_m_s": 0.01948063165963809, "power_w": 0.0004127740245580927}}, {"task": "bolt_and_nut_to_fixture", "seed": 1, "success": false, "score": 0.0, "steps": 1200, "quality": 0.0, "quality_limit": null, "end_reason": null, "failure_code": null, "clamps": {}, "held": {}, "act": {"calls": 1200, "total_s": 2.497, "p50_ms": 1.9, "p95_ms": 3.1}, "safety_peaks": {"tcp_force_n": 0.0, "momentum_kg_m_s": 0.01948063165963809, "power_w": 0.0004127740245580927}}], "startup": {"readyz_s": 2.13, "warmup_s": 0.07, "warmup_acts": 3}, "act_budget_s": 90.0, "provenance": {"git_sha": "f156e91c54c4cc65d80289fe06b3255ee91c70fa", "hf_repo": null, "hf_sha": null, "weights_dir": "/tmp/example-weights", "image_platform_digest": "sha256:35798e9e7beb1bad67e375b3b8b6ad4173672dd4bd72c33e182bfba9ea3850f4", "image_manifest_digest": "sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99", "tree_sha256": "sha256:14a8b9e94be517052f03c60e137e1f495d82967e49512484400e3a59225df02b"}, "label": "PRACTICE RESULT: functional check on x86_64 host, GPU: all, image linux/amd64. It is not proof of judged RTX PRO 6000 behavior, timing or memory, and not a hidden-task score. Practice is optional and never a submission prerequisite."}

@@ -1,0 +1,33 @@
+Reality Check practice: optional, never a submission prerequisite.
+WARNING: HEAD is on branch 'master', a moving ref; submissions pin the commit it resolves to when you submit.
+no --model: practicing the local weights in --weights-dir; provenance records no model id. A submission needs a public Hugging Face model link.
+release manifest: /home/rucha/hackathon/Reality-Check-Hackathon/reality-check-practice/runtime/release.json (rc-policy-v13, image manifest sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99)
+WARNING: the checkpoint files are in a subfolder (policy), not the snapshot root; your policy must load from /weights/<subfolder> (multi-model snapshots are fine, a forgotten nesting is not).
+Checks: repository: no findings
+Checks: model snapshot: no findings
+Checks: numeric formats: no findings
+Provenance (what this practice run used)
+  Git commit:             895e99ae09ee398e5ff3b1490ce272ab4ce38599
+  HF snapshot:            none (local weights, no model id)
+  Weights:                /tmp/claude-1000/-home-rucha/cb754343-afaf-4ee1-89b6-dc4f8e5b1825/scratchpad/weights/smolvla-shng-run (--weights-dir)
+  Image platform digest:  sha256:35798e9e7beb1bad67e375b3b8b6ad4173672dd4bd72c33e182bfba9ea3850f4
+  Image manifest digest:  sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99
+  Submission tree hash:   sha256:e58c0732696f5fbe5d0cec5e9a1511556aabdee2c52867fb079a13780dc94991
+PRACTICE RESULT: functional check on x86_64 host, GPU: all, image linux/amd64. It is not proof of judged RTX PRO 6000 behavior, timing or memory, and not a hidden-task score. Practice is optional and never a submission prerequisite.
+waiting for policy /healthz and /readyz ...
+warmup act 1/3
+warmup act 2/3
+warmup act 3/3
+  task          seed  result            steps   points  notes
+  bolt_to_tray     0  no success         1200     0.00
+  bolt_to_tray     1  no success         1200     0.00
+Public task means:
+  bolt_to_tray     0.00 pts
+Resource summary (this machine, not the judging hardware):
+  load          ready after 32.3 s (policy start to the first warmup /act; judged startup plus warmup allows 1800 s per policy start, paid again for each task)
+  peak memory   4.0 GiB combined (CPU 2.6 GiB + GPU 1.4 GiB, sampled every 1 s) (judged limit 100g combined CPU + GPU)
+  /act calls    2400 calls, p50 19.3 ms, p95 23.0 ms, max 413.8 ms
+  /act per rep  median 31.3 s, max 31.3 s of the 90 s judged budget (2 repetitions)
+PRACTICE RESULT: functional check on x86_64 host, GPU: all, image linux/amd64. It is not proof of judged RTX PRO 6000 behavior, timing or memory, and not a hidden-task score. Practice is optional and never a submission prerequisite.
+VERDICT: public mean 0.00 pts · 2 repetitions · 0 with clamps · 0 safety notices
+{"scorer": "engine-v2", "total": 0.0, "breakdown": {"bolt_to_tray": 0.0}, "episodes": [{"task": "bolt_to_tray", "seed": 0, "success": false, "score": 0.0, "steps": 1200, "quality": 0.0, "quality_limit": null, "end_reason": null, "failure_code": null, "clamps": {}, "held": {}, "act": {"calls": 1200, "total_s": 31.144, "p50_ms": 19.1, "p95_ms": 22.8}, "safety_peaks": {"tcp_force_n": 33.560376262713916, "momentum_kg_m_s": 4.700259707500367, "power_w": 62.546166857139724}}, {"task": "bolt_to_tray", "seed": 1, "success": false, "score": 0.0, "steps": 1200, "quality": 0.0, "quality_limit": null, "end_reason": null, "failure_code": null, "clamps": {}, "held": {}, "act": {"calls": 1200, "total_s": 31.104, "p50_ms": 19.2, "p95_ms": 22.9}, "safety_peaks": {"tcp_force_n": 83.06677280734523, "momentum_kg_m_s": 6.457991340018161, "power_w": 67.27551162855488}}], "startup": {"readyz_s": 32.21, "warmup_s": 1.69, "warmup_acts": 3}, "act_budget_s": 90.0, "provenance": {"git_sha": "895e99ae09ee398e5ff3b1490ce272ab4ce38599", "hf_repo": null, "hf_sha": null, "weights_dir": "/tmp/claude-1000/-home-rucha/cb754343-afaf-4ee1-89b6-dc4f8e5b1825/scratchpad/weights/smolvla-shng-run", "image_platform_digest": "sha256:35798e9e7beb1bad67e375b3b8b6ad4173672dd4bd72c33e182bfba9ea3850f4", "image_manifest_digest": "sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99", "tree_sha256": "sha256:e58c0732696f5fbe5d0cec5e9a1511556aabdee2c52867fb079a13780dc94991"}, "label": "PRACTICE RESULT: functional check on x86_64 host, GPU: all, image linux/amd64. It is not proof of judged RTX PRO 6000 behavior, timing or memory, and not a hidden-task score. Practice is optional and never a submission prerequisite."}
