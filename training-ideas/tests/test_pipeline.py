@@ -9,8 +9,9 @@ from typing import Any
 
 import pytest
 
+from inference.actors.mock import MockActor
 from inference.config import ActorConfig, LoggingConfig, PipelineConfig, PlannerConfig, load_config
-from inference.interfaces import HOME_Q, JOINT_TARGET_LIMITS, MAX_JOINT_DELTA, PlanResult, TargetTracker
+from inference.interfaces import HOME_Q, JOINT_TARGET_LIMITS, MAX_JOINT_DELTA, ActorResult, PlanResult, TargetTracker
 from inference.pipeline import DualSystemPolicy
 from inference.planners.qwen_vl import parse_planner_json
 from inference.validation import InputValidationError, validate_observation
@@ -51,9 +52,11 @@ def _sample_obs(step: int = 0, episode_id: str = "test-ep", gripper: float = 0.9
     }
 
 
-def test_default_yaml_config_and_prompt_load() -> None:
+def test_default_yaml_config_and_prompt_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RC_DISABLE_PLANNER", raising=False)
     cfg = load_config()
     assert cfg.planner.type == "qwen_vl"
+    assert not cfg.planner.disabled
     assert cfg.planner.attn_implementation == "sdpa"
     assert cfg.actor.type == "lerobot_pi0"
     assert cfg.actor.chunk_size == 16
@@ -167,6 +170,39 @@ def test_replan_cooldown_applies_to_all_triggers(
     assert calls == [("test-ep", 0), ("test-ep", next_plan_chunk * 16)]
     policy.act(_sample_obs(episode_id="next-ep"))
     assert calls[-1] == ("next-ep", 0)
+
+
+@pytest.mark.parametrize("enable_via_env", [False, True])
+def test_actor_only_passes_task_instruction_without_constructing_planner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, enable_via_env: bool
+) -> None:
+    config_file = tmp_path / "pipeline.yaml"
+    disabled = "false" if enable_via_env else "true"
+    config_file.write_text(
+        f"planner: {{disabled: {disabled}, prompt_file: missing.txt}}\n"
+        "actor: {type: mock}\n"
+        "logging: {enabled: false, sync_cuda_for_timing: false}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("RC_DISABLE_PLANNER", "1" if enable_via_env else "0")
+    instructions: list[str] = []
+    predict_chunk = MockActor.predict_chunk
+
+    def capture_instruction(actor: MockActor, obs: dict[str, Any], instruction: str) -> ActorResult:
+        instructions.append(instruction)
+        return predict_chunk(actor, obs, instruction)
+
+    monkeypatch.setattr(MockActor, "predict_chunk", capture_instruction)
+    policy = DualSystemPolicy(config_file)
+    assert policy.planner is None
+    policy.load()
+    obs = _sample_obs()
+    del obs["goal"]
+    assert policy.act(obs)["chunk_len"] == 16
+    assert policy.act({**obs, "step": 16})["chunk_len"] == 16
+    other = {**obs, "episode_id": "new-episode", "instruction": "Put the nut on the fixture."}
+    assert policy.act(other)["chunk_len"] == 16
+    assert instructions == [obs["instruction"], obs["instruction"], other["instruction"]]
 
 
 def test_observation_validation_catches_bad_schema_views_and_types() -> None:

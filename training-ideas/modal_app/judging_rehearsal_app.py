@@ -88,24 +88,24 @@ app.include(staging_app)
         "/scratch/rehearsal-runs": results_volume,
     },
 )
-def evaluate(run_id: str, seeds: list[int], examples: dict) -> dict:
+def evaluate(run_id: str, seeds: list[int], examples: dict, disable_planner: bool = False) -> dict:
     output = Path("/scratch/rehearsal-runs") / run_id
     output.mkdir()
     metadata = {"model": MODEL, "revision": REVISION, "policy_image": IMAGE_REF, "gpu": GPU,
                 "dataset": DATASET, "dataset_revision": DATASET_REVISION, "dataset_examples": examples}
+    argv = ["/opt/rehearsal-venv/bin/python", "/opt/rehearsal/run.py", str(output),
+            "--seeds", ",".join(map(str, seeds)), "--metadata", json.dumps(metadata)]
+    if disable_planner:
+        argv.append("--disable-planner")
     try:
-        subprocess.run(
-            ["/opt/rehearsal-venv/bin/python", "/opt/rehearsal/run.py", str(output),
-             "--seeds", ",".join(map(str, seeds)), "--metadata", json.dumps(metadata)],
-            check=True,
-        )
+        subprocess.run(argv, check=True)
     finally:
         results_volume.commit()
     return json.loads((output / "report.json").read_text())
 
 
 @app.local_entrypoint()
-def main(reps: int = 1, run_id: str = "") -> None:
+def main(reps: int = 1, run_id: str = "", disable_planner: bool = False) -> None:
     if not 1 <= reps <= 4:
         raise ValueError("reps must be between 1 and 4")
     run_id = run_id or uuid4().hex[:12]
@@ -113,5 +113,7 @@ def main(reps: int = 1, run_id: str = "") -> None:
         raise ValueError("run-id must be 1–64 letters, digits, underscores or hyphens and start alphanumeric")
     examples = stage.remote()
     print(f"Artifacts: modal volume get {RESULTS_VOLUME} /{run_id} ./rehearsal_videos", flush=True)
-    result = evaluate.remote(run_id, list(range(reps)), examples)
+    result = evaluate.remote(
+        run_id, list(range(reps)), examples, disable_planner or os.environ.get("RC_DISABLE_PLANNER") == "1",
+    )
     print(json.dumps(result, indent=2))

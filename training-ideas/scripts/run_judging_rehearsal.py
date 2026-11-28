@@ -130,7 +130,7 @@ def process(argv: list[str], *, cwd: Path, env: dict, log: Path, **kwargs):
                     proc.kill()
 
 
-def run(output: Path, seeds: list[int], metadata: dict) -> dict:
+def run(output: Path, seeds: list[int], metadata: dict, *, disable_planner: bool = False) -> dict:
     sys.path.insert(0, str(TOOLS / "runner"))
     from rc_runner.engine_client import EngineClient
     from rc_runner.episode import EpisodeSettings, run_episode
@@ -177,6 +177,9 @@ def run(output: Path, seeds: list[int], metadata: dict) -> dict:
                 os.chown(path, uid, gid)
     engine_env = {**os.environ, "MUJOCO_GL": "osmesa", "RC_SAFETY_STOP": "measure"}
     policy_env = {**os.environ, **dict(POLICY_ENV), "PYTHONUNBUFFERED": "1"}
+    if disable_planner or policy_env.get("RC_DISABLE_PLANNER") == "1":
+        policy_env["RC_DISABLE_PLANNER"] = "1"
+        metadata = {**metadata, "planner_disabled": True}
     with ExitStack() as stack, ExitStack() as policy_stack:
         stack.enter_context(process([sys.executable, "-m", "rc_engine", "--tasks", ",".join(TASKS)],
                                     cwd=TOOLS / "engine", env=engine_env, log=output / "engine.log"))
@@ -252,8 +255,10 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--seeds", required=True)
     parser.add_argument("--metadata", required=True)
+    parser.add_argument("--disable-planner", action="store_true", help="Pass the task instruction directly to the actor")
     args = parser.parse_args()
-    run(args.output, [int(seed) for seed in args.seeds.split(",")], json.loads(args.metadata))
+    run(args.output, [int(seed) for seed in args.seeds.split(",")], json.loads(args.metadata),
+        disable_planner=args.disable_planner)
 
 
 if __name__ == "__main__":
