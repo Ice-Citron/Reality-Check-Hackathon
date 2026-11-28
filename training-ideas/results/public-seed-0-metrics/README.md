@@ -16,9 +16,7 @@ are also available directly:
 - Bolt to tray: [MP4 via raw.githack.com](https://raw.githack.com/Ice-Citron/Reality-Check-Hackathon/sahana-branch/training-ideas/results/public-seed-0-metrics/bolt_to_tray-seed-0.mp4) · [Download from GitHub](bolt_to_tray-seed-0.mp4?raw=true)
 - Bolt and nut to fixture: [MP4 via raw.githack.com](https://raw.githack.com/Ice-Citron/Reality-Check-Hackathon/sahana-branch/training-ideas/results/public-seed-0-metrics/bolt_and_nut_to_fixture-seed-0.mp4) · [Download from GitHub](bolt_and_nut_to_fixture-seed-0.mp4?raw=true)
 
-These URLs use the pushed `devin/judging-rehearsal` branch. After merging,
-replace `devin/judging-rehearsal` in the URLs with `sahana-branch`. To watch
-offline, download the folder and open its `index.html` with both MP4s next to
+To watch offline, download the folder and open its `index.html` with both MP4s next to
 it. The videos show the left camera at 20 frames per simulated second;
 playback duration is not inference time.
 
