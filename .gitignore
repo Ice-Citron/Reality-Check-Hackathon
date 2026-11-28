@@ -1,3 +1,13 @@
+# Data output
+/output/
+
+# Modal 
+/.agents/
+
+# AI model weights
+/model/
+
+# Python Cache
 __pycache__/
 *.pyc
 build/
