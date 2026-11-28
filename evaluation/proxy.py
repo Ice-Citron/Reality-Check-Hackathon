@@ -127,13 +127,16 @@ def combined(public_folder, proxy_folders):
     ci = mean_interval(mixture, np.random.default_rng(64001))
     warning = (" · not a real score" if meta["pose_source"] not in
                {"camera", "none"} else "")
+    count = len(tasks)
+    subject = ("One team task stands" if count == 1
+               else f"{count} team tasks stand")
     output = [f"# Combined estimate — {LABEL}{warning}", "",
               f"**{mixture.mean():.2f} points** with a conditional 95% "
               f"bootstrap interval of {interval_text(ci)}{warning}.", "",
               f"Public mean {public_scores.mean():.2f} at "
               f"{public_fraction:.0%} weight. Proxy mean "
               f"{proxy_scores.mean():.2f} at {1 - public_fraction:.0%} weight.",
-              "", f"{len(tasks)} team tasks stand in for four contest tasks. "
+              "", f"{subject} in for four contest tasks. "
               "The interval resamples shared seeds across tasks. It excludes "
               "uncertainty from task choice and the private variation profile.",
               "", "Source runs (same recorded policy and weights identifier):",
