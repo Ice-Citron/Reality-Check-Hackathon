@@ -161,3 +161,22 @@
   revision `8cc2fd6b0c441eca8bd4361a0b7a48ccbffdde3b`, matched
   all 1,812 local files. Stock LeRobot loaded episodes 0, 1 and 199
   from the Hub without credentials.
+- M2 tuning used only fresh 5 mm / 10 degree trials after the initial
+  true-pose check. The updated skills average measurements over 12
+  distinct control frames at rest. They use hex symmetry for elbow
+  clearance and bounded acceleration on long arm moves.
+- The independent report at `m2/noisy/panel-47000/REPORT.md` covers
+  3,600 trials. Each level contains 900 attempts. Simulator successes
+  were 874 with true poses, 844 at 2 mm, 842 at 5 mm, and 843 at
+  10 mm. All 21 skills reached the 80% gate at 5 mm. Of 842 simulator
+  successes at that level, 794 also passed the data filters.
+- The public tray task scored 40/40 at all four levels. The public
+  fixture task scored 35/40, 38/40, 37/40 and 39/40. Eight of 111
+  start-state and order groups fell below 60% at 5 mm. These include
+  the leaning M16 bolt (6/14 each for its tray and bore) and all six
+  paired skills with an on-edge nut first and a leaning bolt second
+  (1/4 or 2/4). The report lists each group.
+- The M24 bolt and M36 nut pair passed seed 40000 at 5 mm / 10 degrees
+  inside the read-only v13 judged image with Docker networking disabled.
+  A separate true-pose recorder check saved the M24 nut at seed 55000.
+  Stock LeRobot and the verifier checked its 207 actions and three cameras.
