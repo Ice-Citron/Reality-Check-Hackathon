@@ -3,7 +3,7 @@
 ## View the videos
 
 - [Seed 0: scores, latency, memory, and MP4 downloads](public-seed-0-metrics/)
-- [Watch the seed 0 videos via raw.githack.com](https://raw.githack.com/Ice-Citron/Reality-Check-Hackathon/devin/judging-rehearsal/training-ideas/results/public-seed-0-metrics/index.html)
+- [Watch the seed 0 videos via raw.githack.com](https://raw.githack.com/Ice-Citron/Reality-Check-Hackathon/sahana-branch/training-ideas/results/public-seed-0-metrics/index.html)
 
 If raw.githack.com shows an external-content notice, select **Open the page**.
 The viewer uses the pushed `devin/judging-rehearsal` branch. After the
