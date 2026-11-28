@@ -135,10 +135,17 @@ modal run --detach training-ideas/modal_app/pi0_finetune_app.py \
   --batch-size 16 --save-freq 500 --peak-lr 0.0001 --warmup 200
 ```
 
-The full run uses eight A100-80GB GPUs, 16 examples per GPU, and 16-step
+Add `--fixture` to both commands to include the 38 simulated two-part
+fixture demonstrations at pinned revision
+`508e2f681faf887bb3fbe6b373f6a8743482a52a`. Use separate run IDs
+`pi05-real93-m1-fix-run2-smoke` and `pi05-real93-m1-fix-run2` for this mix.
+If Modal cannot allocate eight A100s, set `RC_PI0_NODE_GPU=H100` before
+both commands to use one eight-H100 node without changing the batch size.
+
+The full run uses eight GPUs, 16 examples per GPU, and 16-step
 absolute-action chunks. It freezes PaliGemma and trains the action
 expert and projections. Artifacts live under
-`rc-hackathon-data:/pi0-finetune/pi05-real93-m1-run2/`, with a final
+`rc-hackathon-data:/pi0-finetune/<run-id>/`, with a final
 export in `weights/pi05/` and the tokenizer in `weights/paligemma_tokenizer/`.
 The existing pi0 submission needs a separate pi0.5 actor before it can
 use this checkpoint.

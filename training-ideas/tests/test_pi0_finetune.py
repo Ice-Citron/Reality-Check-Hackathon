@@ -23,6 +23,16 @@ def test_pi05_normalization_fits_quantiles_to_combined_frames() -> None:
     assert stats["mean"] == pytest.approx(sim[0] * 0.10)
 
 
+def test_pi05_normalization_includes_fixture_frames_in_the_union() -> None:
+    real = np.zeros((9, 7))
+    tray_sim = np.ones((1, 7))
+    fixture_sim = np.full((10, 7), 2.0)
+    stats = numeric_stats(np.concatenate([real, tray_sim, fixture_sim]))
+    assert stats["count"] == [20]
+    assert stats["q50"] == [1.5] * 7
+    assert stats["q99"] == [2.0] * 7
+
+
 def test_finetuned_camera_keys_are_explicit_and_match_checkpoint() -> None:
     actor = Pi0Actor(load_config().actor)
     assert actor.config.camera_keys == {

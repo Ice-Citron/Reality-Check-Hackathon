@@ -7,11 +7,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import modal
+from modal._vendor import cloudpickle
 from modal.exception import NotFoundError
 from modal.experimental import get_cluster_info
+
+cloudpickle.register_pickle_by_value(sys.modules[__name__])
 
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE = json.loads((ROOT / "reality-check-practice/runtime/release.json").read_text())["image"]
@@ -23,6 +27,8 @@ DATASET = "w3joe/reality-check-dataset"
 DATASET_REVISION = "2eb5cd598faf0d3289081b6f3a0e5fbc12bc406f"
 M1_DATASET = "RA-1-618/reality-check-m1-bolt-to-tray"
 M1_REVISION = "6875d8a301bb6b57b45e6da31400fda6593283cf"
+FIXTURE_DATASET = "RA-1-618/reality-check-public-task2-fixture"
+FIXTURE_REVISION = "508e2f681faf887bb3fbe6b373f6a8743482a52a"
 UNION_DATASET = "reality-check/local-real93-m1"
 BASE_MODEL = "lerobot/pi0_base"
 BASE_REVISION = "6e245399ad403ccf02b8112b73cfdc2633068f38"
@@ -31,6 +37,7 @@ PI05_BASE_REVISION = "22c30e5b34f9e7ab738b1b34fc2fc5ecfe2d28f0"
 BASELINE_MODEL = "Sahana16/rc-qwen-pi0-weights"
 BASELINE_REVISION = "e9d54afe495874c7cf0288c34852bd211cf6becd"
 GPU = "A100-80GB"
+NODE_GPU = os.environ.get("RC_PI0_NODE_GPU", GPU)
 PYTHON = "/opt/venv/bin/python"
 SCRIPT = "/opt/rc-training/train_pi0.py"
 MERGE_SCRIPT = "/opt/rc-training/merge_pi05_datasets.py"
@@ -59,11 +66,17 @@ merge_image = image.add_local_file(ROOT / "training-ideas/scripts/merge_pi05_dat
 union_root = RUNS / "datasets" / f"{DATASET_REVISION[:12]}-{M1_REVISION[:12]}"
 
 
+def combined_dataset(fixture):
+    if fixture:
+        return UNION_DATASET + "-fix", union_root.with_name(f"{union_root.name}-{FIXTURE_REVISION[:12]}")
+    return UNION_DATASET, union_root
+
+
 @app.function(
     image=download_image, cpu=4, memory=8192, volumes={str(VOLUME_ROOT): volume},
     timeout=3600, serialized=True,
 )
-def stage(run_id: str, pi05: bool = False) -> None:
+def stage(run_id: str, pi05: bool = False, fixture: bool = False) -> None:
     from huggingface_hub import snapshot_download
 
     run = RUNS / run_id
@@ -80,6 +93,12 @@ def stage(run_id: str, pi05: bool = False) -> None:
         snapshot_download(
             M1_DATASET, repo_type="dataset", revision=M1_REVISION,
             local_dir=RUNS / "datasets" / M1_REVISION,
+            allow_patterns=["meta/**", "data/**", "videos/**"], token=False,
+        )
+    if fixture:
+        snapshot_download(
+            FIXTURE_DATASET, repo_type="dataset", revision=FIXTURE_REVISION,
+            local_dir=RUNS / "datasets" / FIXTURE_REVISION,
             allow_patterns=["meta/**", "data/**", "videos/**"], token=False,
         )
     model_id, model_revision = (PI05_BASE_MODEL, PI05_BASE_REVISION) if pi05 else (BASE_MODEL, BASE_REVISION)
@@ -121,29 +140,35 @@ def stage(run_id: str, pi05: bool = False) -> None:
     image=merge_image, cpu=4, memory=16384, timeout=3600,
     volumes={str(VOLUME_ROOT): volume}, serialized=True,
 )
-def merge_sources():
-    if union_root.is_dir():
-        print(f"Using merged dataset: {union_root}")
+def merge_sources(fixture=False):
+    dataset_id, destination = combined_dataset(fixture)
+    if destination.is_dir():
+        print(f"Using merged dataset: {destination}")
         return
-    m1 = RUNS / "datasets" / M1_REVISION
-    info = json.loads((m1 / "meta/info.json").read_text())
-    if (info["total_episodes"], info["total_frames"], info["fps"]) != (20, 3500, 20):
-        raise RuntimeError("Expected the pinned 20-episode M1 dataset")
-    pending = union_root.with_name(union_root.name + ".partial")
+    sources = [(DATASET, DATASET_REVISION, 93, 23121), (M1_DATASET, M1_REVISION, 20, 3500)]
+    if fixture:
+        sources.append((FIXTURE_DATASET, FIXTURE_REVISION, 38, 23731))
+    source_args = []
+    for repo, revision, episodes, frames in sources:
+        path = RUNS / "datasets" / revision
+        info = json.loads((path / "meta/info.json").read_text())
+        if (info["total_episodes"], info["total_frames"], info["fps"]) != (episodes, frames, 20):
+            raise RuntimeError(f"Unexpected episode/frame count or fps for {repo}@{revision}")
+        source_args.append(f"{repo}={path}")
+    pending = destination.with_name(destination.name + ".partial")
     if pending.exists():
         shutil.rmtree(pending)
     subprocess.run(
-        [PYTHON, MERGE_SCRIPT, UNION_DATASET, str(pending),
-         f"{DATASET}={RUNS / 'datasets' / DATASET_REVISION}", f"{M1_DATASET}={m1}"],
+        [PYTHON, MERGE_SCRIPT, dataset_id, str(pending), *source_args],
         env={**os.environ, "HF_HUB_OFFLINE": "1"}, check=True,
     )
-    pending.rename(union_root)
+    pending.rename(destination)
     volume.commit()
 
 
 def run_training(run_id, steps, batch_size, workers, gpus, nodes=1, node_rank=0,
                  master_addr="127.0.0.1", save_freq=0, peak_lr=None, warmup=None,
-                 checkpointing=True, compile_model=False, pi05=False):
+                 checkpointing=True, compile_model=False, pi05=False, gpu=GPU, fixture=False):
     run = RUNS / run_id
     source = run / "source"
     config = json.loads((source / "config.json").read_text())
@@ -151,7 +176,13 @@ def run_training(run_id, steps, batch_size, workers, gpus, nodes=1, node_rank=0,
     log_freq = min(25, steps)
     world_size = nodes * gpus
     policy_name = "pi05" if pi05 else "pi0"
-    dataset_id, dataset_root = (UNION_DATASET, union_root) if pi05 else (DATASET, RUNS / "datasets" / DATASET_REVISION)
+    dataset_id, dataset_root = combined_dataset(fixture) if pi05 else (DATASET, RUNS / "datasets" / DATASET_REVISION)
+    dataset_sources = {DATASET: DATASET_REVISION}
+    if pi05:
+        dataset_sources[M1_DATASET] = M1_REVISION
+    if fixture:
+        dataset_sources[FIXTURE_DATASET] = FIXTURE_REVISION
+    dataset_info = json.loads((dataset_root / "meta/info.json").read_text())
     args = [
         f"--policy.path={source}", "--policy.push_to_hub=false",
         "--policy.chunk_size=16", "--policy.n_action_steps=16",
@@ -180,9 +211,10 @@ def run_training(run_id, steps, batch_size, workers, gpus, nodes=1, node_rank=0,
         "base_model": PI05_BASE_MODEL if pi05 else BASE_MODEL,
         "base_revision": PI05_BASE_REVISION if pi05 else BASE_REVISION,
         "dataset": dataset_id, "dataset_revision": None if pi05 else DATASET_REVISION,
-        "dataset_episodes": 113 if pi05 else 93,
-        "dataset_sources": {DATASET: DATASET_REVISION, **({M1_DATASET: M1_REVISION} if pi05 else {})},
-        "policy_image": IMAGE_REF, "gpu": GPU, "steps": steps, "batch_size": batch_size,
+        "dataset_episodes": dataset_info["total_episodes"],
+        "dataset_frames": dataset_info["total_frames"],
+        "dataset_sources": dataset_sources,
+        "policy_image": IMAGE_REF, "gpu": gpu, "steps": steps, "batch_size": batch_size,
         "log_frequency": log_freq, "save_frequency": save_freq, "trainer_args": args,
         "checkpoint": f"/pi0-finetune/{run_id}/weights/{policy_name}",
         "seed": 0, "num_workers": workers, "mixed_precision": "bf16", "policy_dtype": config["dtype"],
@@ -265,18 +297,19 @@ if os.environ.get("RC_PI0_MULTINODE") == "1":
 
 
 @app.function(
-    image=train_image, gpu=f"{GPU}:8", cpu=48, memory=196608, timeout=28800,
+    image=train_image, gpu=f"{NODE_GPU}:8", cpu=48, memory=196608, timeout=28800,
     volumes={str(VOLUME_ROOT): volume}, secrets=train_secrets, serialized=True,
 )
-def train_node(run_id, steps, batch_size, save_freq, peak_lr, warmup, pi05=False):
-    run_training(run_id, steps, batch_size, 4, 8, save_freq=save_freq, peak_lr=peak_lr, warmup=warmup, pi05=pi05)
+def train_node(run_id, steps, batch_size, save_freq, peak_lr, warmup, pi05=False, gpu=GPU, fixture=False):
+    run_training(run_id, steps, batch_size, 4, 8, save_freq=save_freq, peak_lr=peak_lr, warmup=warmup,
+                 pi05=pi05, gpu=gpu, fixture=fixture)
 
 
 @app.local_entrypoint()
 def main(run_id: str, steps: int = 3000, batch_size: int = 8, nodes: int = 0,
          save_freq: int = 0, peak_lr: float = 1e-4, warmup: int = 200,
          checkpointing: bool = True, compile_model: bool = False,
-         pi05: bool = False, wait: bool = False) -> None:
+         pi05: bool = False, fixture: bool = False, wait: bool = False) -> None:
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", run_id):
         raise ValueError("run-id must be 1–64 letters, digits, underscores or hyphens and start alphanumeric")
     if steps < 1 or batch_size < 1:
@@ -289,14 +322,19 @@ def main(run_id: str, steps: int = 3000, batch_size: int = 8, nodes: int = 0,
         raise RuntimeError("Distributed training requires the wandb-secret with WANDB_API_KEY")
     if pi05 and nodes != 1:
         raise ValueError("The combined-data pi0.5 run requires one eight-GPU node")
+    if fixture and not pi05:
+        raise ValueError("The fixture dataset requires --pi05")
+    if NODE_GPU != GPU and (NODE_GPU != "H100" or nodes != 1):
+        raise ValueError("The H100 override is available only for one eight-GPU node")
     print("W&B tracking enabled." if wandb_enabled else "No wandb-secret; tracking loss on the Modal volume.")
-    stage.remote(run_id, pi05)
+    stage.remote(run_id, pi05, fixture)
     if pi05:
-        merge_sources.remote()
-        call = train_node.spawn(run_id, steps, batch_size, save_freq, peak_lr, warmup, pi05=True)
-    elif nodes:
-        trainer = train_cluster if nodes == 2 else train_node
-        call = trainer.spawn(run_id, steps, batch_size, save_freq, peak_lr, warmup)
+        merge_sources.remote(fixture)
+    if nodes == 1:
+        call = train_node.spawn(run_id, steps, batch_size, save_freq, peak_lr, warmup,
+                                pi05=pi05, gpu=NODE_GPU, fixture=fixture)
+    elif nodes == 2:
+        call = train_cluster.spawn(run_id, steps, batch_size, save_freq, peak_lr, warmup)
     else:
         call = train.spawn(run_id, steps, batch_size, checkpointing, compile_model)
     print(f"Training call: {call.object_id}; artifacts: {VOLUME}:/pi0-finetune/{run_id}")
