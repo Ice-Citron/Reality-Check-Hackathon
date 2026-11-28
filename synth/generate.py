@@ -40,7 +40,8 @@ def record_seed(env, work, seed, index, commit):
             start = time.monotonic()
             skill = env.task_def.task_id
             recorder = Recorder(stage, index, commit, skill)
-            trial = rollout(env, skill, seed, sink=recorder)
+            trial = rollout(env, skill, seed, position_mm=0., rotation_deg=0.,
+                            sink=recorder)
             recorder.finish(trial)
             trial["wall_seconds"] = time.monotonic() - start
             trial["episode_index"] = index

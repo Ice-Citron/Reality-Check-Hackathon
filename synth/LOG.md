@@ -155,3 +155,9 @@
   The accepted set contains 100 flat washers, 50 lying bolts, 25
   leaning bolts and 25 standing bolts. The four previews use these
   same episodes. The original M1 slice has separate seeds.
+- The Task 1 verifier decoded all 113,232 camera frames and checked
+  all 37,744 actions. The public dataset
+  `RA-1-618/reality-check-public-task1-tray` at tag `v3.0`,
+  revision `8cc2fd6b0c441eca8bd4361a0b7a48ccbffdde3b`, matched
+  all 1,812 local files. Stock LeRobot loaded episodes 0, 1 and 199
+  from the Hub without credentials.

@@ -122,7 +122,7 @@ class Recorder:
                                      pad_friction=1, table_friction=1),
             speed_scale=speed, expert_version=(
                 "m30-tray-v1" if env.task.task_id == "m30_tray_lying"
-                else "kit-v2"),
+                else "kit-v3"),
             synth_commit=self.commit,
             goal_images={k: f"goal_{k}.jpg" for k in VIEWS})
         self.fixture = np.r_[env.fixture_pose.x, env.fixture_pose.y,
@@ -173,5 +173,8 @@ class Recorder:
                     self.labels[i + 1]["phase"] != row["phase"])
                 print(json.dumps(row, default=lambda a: a.tolist(),
                                  allow_nan=False), file=out)
-        self.metadata.update(trial, terminal_joint_pos=self.final_joints)
+        noisy = trial["position_mm"] or trial["rotation_deg"]
+        self.metadata.update(trial, terminal_joint_pos=self.final_joints,
+                             expert_pose_source="NoisyPoses" if noisy
+                             else "TruePoses")
         write_json(self.side / "episode.json", self.metadata)
