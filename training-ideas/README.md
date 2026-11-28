@@ -37,8 +37,13 @@ The offline function mounts that snapshot read-only at `/weights`, uses
 HTTP with the published v13 runtime. The official episode runner enforces
 60 simulated seconds and a cumulative 90-second `/act` budget per repetition.
 Each MP4 shows MuJoCo's left view in simulation time, not wall-clock time.
-`report.json` records the scores, scene seeds, episode ends, timing and video
-filenames. It also links successful real-world examples from the pinned
+`report.json` records scores, seeds, episode ends, and video filenames, plus
+latencies for `/act` calls recorded by the judging runner (mean/p50/p95/max),
+charged time against 90 s,
+and sampled peak memory per repetition. CPU memory is the summed policy-process
+tree RSS, and GPU memory is the used memory of the dedicated GPU from
+`nvidia-smi` (including allocator cache). The 0.5 s samples can miss brief peaks.
+The report also links successful real-world examples from the pinned
 `w3joe/reality-check-dataset` annotations: one tray example, and separate bolt
 and nut examples for the combined fixture task. No recorded robot actions are
 fed to the policy or replayed in the simulator.
@@ -49,6 +54,8 @@ and local HTTP inside one network-blocked Modal container rather than the
 judge's separate containers and read-only policy root filesystem. Isaac Sim is
 a separate simulator; matching the robot, fixture, cameras and action/observation
 contract there would require a separate port and would not recreate the MuJoCo score.
+
+See [shared rehearsal results](results/) for the recorded episodes and video viewer.
 
 ### 1. Local unit & contract tests
 ```sh

@@ -1,0 +1,233 @@
+{
+  "scorer": "engine-v2",
+  "total": 0.0,
+  "breakdown": {
+    "bolt_to_tray": 0.0,
+    "bolt_and_nut_to_fixture": 0.0
+  },
+  "episodes": [
+    {
+      "task": "bolt_to_tray",
+      "seed": 0,
+      "success": false,
+      "score": 0.0,
+      "steps": 672,
+      "quality": 0.0,
+      "quality_limit": null,
+      "end_reason": "act_budget_exceeded",
+      "failure_code": null,
+      "clamps": {
+        "tcp_speed": {
+          "tcp": 123
+        }
+      },
+      "held": {},
+      "act": {
+        "calls": 42,
+        "total_s": 89.817,
+        "p50_ms": 451.9,
+        "p95_ms": 3921.9,
+        "mean_ms": 2138.5,
+        "max_ms": 4000.8,
+        "per_call_ms": [
+          3836.9,
+          4000.8,
+          441.7,
+          436.6,
+          439.7,
+          3774.6,
+          437.9,
+          439.5,
+          446.9,
+          3764.1,
+          446.2,
+          3823.5,
+          3855.6,
+          3962.9,
+          3802.3,
+          442.4,
+          3837.3,
+          3901.2,
+          438.2,
+          439.9,
+          446.3,
+          3743.2,
+          445.8,
+          439.8,
+          3858.8,
+          3710.6,
+          438.8,
+          441.1,
+          441.3,
+          3879.7,
+          3810.2,
+          3921.9,
+          451.9,
+          443.4,
+          3768.9,
+          3731.5,
+          441.7,
+          3893.7,
+          3910.0,
+          439.8,
+          438.0,
+          3751.9
+        ]
+      },
+      "safety_peaks": {
+        "tcp_force_n": 0.0,
+        "momentum_kg_m_s": 16.491081607481085,
+        "power_w": 415.16673729170896
+      },
+      "video": "bolt_to_tray-seed-0.mp4",
+      "memory": {
+        "cpu_rss_peak_mib": 8790.52,
+        "gpu_used_peak_mib": 24363.0,
+        "samples": {
+          "cpu": 556,
+          "gpu": 556
+        },
+        "sample_interval_s": 0.5
+      },
+      "budget_used_s": 90,
+      "simulated_s": 33.6
+    },
+    {
+      "task": "bolt_and_nut_to_fixture",
+      "seed": 0,
+      "success": false,
+      "score": 0.0,
+      "steps": 832,
+      "quality": 0.0,
+      "quality_limit": null,
+      "end_reason": "act_budget_exceeded",
+      "failure_code": null,
+      "clamps": {
+        "tcp_speed": {
+          "tcp": 248
+        }
+      },
+      "held": {},
+      "act": {
+        "calls": 52,
+        "total_s": 88.162,
+        "p50_ms": 449.6,
+        "p95_ms": 4165.4,
+        "mean_ms": 1695.4,
+        "max_ms": 4176.2,
+        "per_call_ms": [
+          4176.2,
+          448.6,
+          3979.7,
+          447.3,
+          454.3,
+          443.6,
+          3993.1,
+          4166.9,
+          451.6,
+          449.8,
+          4165.4,
+          3947.3,
+          447.9,
+          449.8,
+          445.1,
+          4069.4,
+          439.8,
+          446.2,
+          449.6,
+          3944.6,
+          445.2,
+          446.7,
+          450.1,
+          4051.4,
+          4164.0,
+          4047.6,
+          452.2,
+          447.9,
+          3976.5,
+          4156.5,
+          440.0,
+          451.1,
+          441.4,
+          4133.6,
+          439.4,
+          450.2,
+          437.7,
+          3886.3,
+          437.4,
+          437.2,
+          448.4,
+          3970.5,
+          447.3,
+          439.4,
+          441.4,
+          4073.0,
+          446.5,
+          448.9,
+          447.2,
+          4099.1,
+          446.3,
+          445.9
+        ]
+      },
+      "safety_peaks": {
+        "tcp_force_n": 0.0,
+        "momentum_kg_m_s": 17.534726059657466,
+        "power_w": 329.14666403187323
+      },
+      "video": "bolt_and_nut_to_fixture-seed-0.mp4",
+      "memory": {
+        "cpu_rss_peak_mib": 9896.4,
+        "gpu_used_peak_mib": 24363.0,
+        "samples": {
+          "cpu": 658,
+          "gpu": 658
+        },
+        "sample_interval_s": 0.5
+      },
+      "budget_used_s": 90,
+      "simulated_s": 41.6
+    }
+  ],
+  "startup": {
+    "readyz_s": 157.65,
+    "warmup_s": 5.69,
+    "warmup_acts": 3
+  },
+  "act_budget_s": 90.0,
+  "metadata": {
+    "model": "Sahana16/rc-qwen-pi0-weights",
+    "revision": "e9d54afe495874c7cf0288c34852bd211cf6becd",
+    "policy_image": "ghcr.io/lucasucal/rc-policy@sha256:35798e9e7beb1bad67e375b3b8b6ad4173672dd4bd72c33e182bfba9ea3850f4",
+    "gpu": "A100-80GB",
+    "dataset": "w3joe/reality-check-dataset",
+    "dataset_revision": "39a058fa0a71ab0ae60dbdc14a83bab9e4964551",
+    "dataset_examples": {
+      "bolt_to_tray": [
+        {
+          "dataset_task": "bolt_to_tray",
+          "url": "https://huggingface.co/datasets/w3joe/reality-check-dataset/blob/39a058fa0a71ab0ae60dbdc14a83bab9e4964551/bolt_to_tray/ep_20261128_074944.json"
+        }
+      ],
+      "bolt_and_nut_to_fixture": [
+        {
+          "dataset_task": "bolt_to_fixture",
+          "url": "https://huggingface.co/datasets/w3joe/reality-check-dataset/blob/39a058fa0a71ab0ae60dbdc14a83bab9e4964551/bolt_to_tray/ep_20261128_085139.json"
+        },
+        {
+          "dataset_task": "nut_to_fixture",
+          "url": "https://huggingface.co/datasets/w3joe/reality-check-dataset/blob/39a058fa0a71ab0ae60dbdc14a83bab9e4964551/bolt_to_tray/ep_20261128_084028.json"
+        }
+      ]
+    }
+  },
+  "policy_restarts": [
+    {
+      "before_task": "bolt_and_nut_to_fixture",
+      "before_seed": 0,
+      "readyz_s": 154.93,
+      "warmup_s": 5.91,
+      "warmup_acts": 3
+    }
+  ]
+}

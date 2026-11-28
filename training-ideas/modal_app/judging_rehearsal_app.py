@@ -38,7 +38,7 @@ rehearsal_image = (
     policy_image.apt_install("ffmpeg", "libosmesa6")
     .run_commands(
         "python -m venv /opt/rehearsal-venv",
-        "/opt/rehearsal-venv/bin/pip install mujoco==4.0.1 numpy==2.4.6 pillow==13.0.0 httpx==0.28.1",
+        "/opt/rehearsal-venv/bin/pip install mujoco==4.0.1 numpy==2.4.6 pillow==13.0.0 httpx==0.28.1 psutil==7.2.2",
     )
     .add_local_dir(PRACTICE / "engine/rc_engine", "/opt/rehearsal/engine/rc_engine")
     .add_local_dir(PRACTICE / "runner/rc_runner", "/opt/rehearsal/runner/rc_runner")
