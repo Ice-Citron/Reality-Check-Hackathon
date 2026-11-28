@@ -25,7 +25,8 @@ MERGED = DATASETS / "2eb5cd598faf-6875d8a301bb-508e2f681faf"
 RUNS = Path("/vol/flux-finetune")
 PYTHON = "/opt/venv/bin/python"
 STEPS = 20
-GPUS = 8
+GPUS = 4
+GRAD_ACCUMULATION = 2
 PROJECT = "rc-pi0-finetune"
 app = modal.App("rc-flux-action-ur12e-smoke")
 volume = modal.Volume.from_name("rc-hackathon-data")
@@ -34,7 +35,7 @@ index_image = probe_image.add_local_file(
 )
 train_image = with_probe(policy_image.uv_pip_install(
     "wandb==0.27.0", index_url="https://pypi.org/simple", env={"TMPDIR": "/tmp"},
-))
+)).add_local_file(Path(__file__).with_name("flux_action_train.py"), "/opt/flux-probe/train.py")
 
 
 def offline_env():
@@ -67,7 +68,7 @@ def training_config(run):
             "sampler": "cosmos_unipc", "num_inference_steps": 4, "guidance_scale": 1.0, "sampler_shift": 5.0,
         },
         "steps": STEPS, "frozen_steps": 2, "trunk_warmup_steps": 3, "heads_warmup_steps": 2,
-        "cooldown_start": None, "seed": 42, "windows_per_rank": 1, "grad_accumulation": 1,
+        "cooldown_start": None, "seed": 42, "windows_per_rank": 1, "grad_accumulation": GRAD_ACCUMULATION,
         "num_workers": 2, "visits_per_epoch": 2, "decoder": "pyav", "shard_size": GPUS,
         "compute_dtype": "bfloat16", "param_dtype": "float32", "reduce_dtype": "float32",
         "activation_checkpointing": True, "reshard_after_forward": True, "ema_sigma_rels": [],
@@ -87,7 +88,7 @@ def read_gpu_peak(path):
 
 
 @app.function(
-    image=train_image, gpu="H100:8", cpu=48, memory=360448, timeout=3600, volumes={"/vol": volume},
+    image=train_image, gpu=[f"H100:{GPUS}", f"A100-80GB:{GPUS}"], cpu=32, memory=262144, timeout=3600, volumes={"/vol": volume},
     secrets=[modal.Secret.from_name("wandb-secret", required_keys=["WANDB_API_KEY"])], serialized=True,
 )
 def train_smoke(run_id: str) -> None:
@@ -109,7 +110,7 @@ def train_smoke(run_id: str) -> None:
             print(f"W&B URL: {tracking.url}", flush=True)
             command = [
                 PYTHON, "-m", "torch.distributed.run", "--standalone", f"--nproc-per-node={GPUS}",
-                "-m", "flux_action.cli", "train", "--config", str(config_path),
+                "/opt/flux-probe/train.py", str(config_path),
             ]
             env = offline_env()
             env.pop("WANDB_API_KEY", None)
@@ -197,6 +198,7 @@ def main(run_id: str, phase: str = "all") -> None:
     if subprocess.check_output(["git", "-C", UPSTREAM, "status", "--porcelain", "--", "src"], text=True):
         raise RuntimeError("FLUX Action source has local changes")
     phases = {"index": index_data, "train": train_smoke, "export": export_smoke, "verify": verify_smoke}
-    for step in phases if phase == "all" else (phase,):
+    selected = {"all": tuple(phases), "smoke": ("train", "export", "verify")}
+    for step in selected.get(phase, (phase,)):
         print(f"FLUX {step}: rc-hackathon-data:/flux-finetune/{run_id}/", flush=True)
         phases[step].remote(run_id)
