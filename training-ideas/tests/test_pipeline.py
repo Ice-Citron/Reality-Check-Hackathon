@@ -13,9 +13,20 @@ from inference.config import ActorConfig, LoggingConfig, PipelineConfig, Planner
 from inference.interfaces import HOME_Q, JOINT_TARGET_LIMITS, MAX_JOINT_DELTA, TargetTracker
 from inference.pipeline import DualSystemPolicy
 from inference.planners.qwen_vl import parse_planner_json
+from inference.validation import InputValidationError, validate_observation
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-SAMPLE_DIR = REPO_ROOT / "scripts" / "sample_obs"
+SAMPLE_DIR = next(
+    (
+        p
+        for p in (
+            REPO_ROOT / "scripts" / "sample_obs",
+            REPO_ROOT / "reality-check-practice" / "starter" / "scripts" / "sample_obs",
+        )
+        if p.is_dir()
+    ),
+    REPO_ROOT / "scripts" / "sample_obs",
+)
 
 
 def _sample_obs(step: int = 0, episode_id: str = "test-ep", gripper: float = 0.9968) -> dict[str, Any]:
@@ -124,3 +135,27 @@ def test_dual_system_policy_chunking_replan_and_telemetry(tmp_path: Path) -> Non
         assert "latency_ms" in rec and "episode_act_cumulative_s" in rec["latency_ms"]
         assert "memory_mb" in rec and "combined_cpu_plus_gpu_peak" in rec["memory_mb"]
         assert rec["inputs"]["image_refs"]
+        assert rec["inputs"]["obs_spec"]["schema_version"] == 3
+
+
+def test_observation_validation_catches_bad_schema_views_and_types() -> None:
+    good = _sample_obs()
+    spec = validate_observation(good, required_views=("wrist", "left", "right"), require_goal_views=("left", "right"))
+    assert spec["joint_pos_len"] == 6
+
+    bad_schema = _sample_obs()
+    bad_schema["schema_version"] = 2
+    with pytest.raises(InputValidationError, match="schema_version"):
+        validate_observation(bad_schema)
+
+    missing_view = _sample_obs()
+    del missing_view["images"]["wrist"]
+    with pytest.raises(InputValidationError, match="wrist"):
+        validate_observation(missing_view, required_views=("wrist", "left", "right"))
+
+    bad_proprio = _sample_obs()
+    bad_proprio["proprio"]["joint_pos"] = [0.0] * 5
+    bad_proprio["proprio"]["gripper"] = 1.5
+    with pytest.raises(InputValidationError, match="joint_pos"):
+        validate_observation(bad_proprio)
+

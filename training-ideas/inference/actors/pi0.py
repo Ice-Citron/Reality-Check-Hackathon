@@ -14,6 +14,7 @@ from ..interfaces import (
     resolve_device,
     resolve_torch_dtype,
 )
+from ..validation import validate_actor_inputs
 
 
 def _pil_to_chw_tensor(obs: dict[str, Any], camera_keys: dict[str, str]) -> dict[str, Any]:
@@ -121,8 +122,18 @@ class Pi0Actor(BaseActor):
             "observation.state": torch.tensor(state_vec, dtype=torch.float32),
             "task": sub_instruction,
         }
-        frame.update(_pil_to_chw_tensor(obs, self._resolve_camera_keys()))
+        camera_keys = self._resolve_camera_keys()
+        frame.update(_pil_to_chw_tensor(obs, camera_keys))
         batch = self.preprocess(frame)
+        state_proj = getattr(getattr(self.policy, "model", None), "state_proj", None)
+        expected_state_dtype = getattr(getattr(state_proj, "weight", None), "dtype", None)
+        self.last_input_spec = validate_actor_inputs(
+            frame,
+            expected_image_keys=list(camera_keys.values()),
+            expected_state_dim=len(state_vec),
+            preprocessed_batch=batch,
+            expected_state_dtype=expected_state_dtype,
+        )
 
         with torch.inference_mode():
             if hasattr(self.policy, "predict_action_chunk"):

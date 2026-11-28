@@ -15,6 +15,7 @@ from ..interfaces import (
     resolve_device,
     resolve_torch_dtype,
 )
+from ..validation import validate_planner_inputs
 
 USER_TEMPLATE = (
     "Task instruction: {instruction}\n"
@@ -147,6 +148,11 @@ class QwenVLPlanner(BasePlanner):
             images=images if images else None,
             return_tensors="pt",
         ).to(self.device)
+        self.last_input_spec = validate_planner_inputs(
+            inputs,
+            expected_device=self.device,
+            num_images=len(images),
+        )
 
         gen_kwargs: dict[str, Any] = {
             "max_new_tokens": self.config.max_new_tokens,

@@ -12,6 +12,7 @@ from . import planners as _planners  # noqa: F401
 from .config import PipelineConfig, load_config
 from .interfaces import ACTOR_REGISTRY, PLANNER_REGISTRY, BaseActor, BasePlanner, PlanResult
 from .telemetry import CallTimer, TelemetryLogger
+from .validation import validate_observation
 
 try:
     from rc_sdk.policy import Policy as _BasePolicy
@@ -96,6 +97,12 @@ class DualSystemPolicy(_BasePolicy):
         if episode_id != self._episode_id or step == 0:
             self._reset_episode(episode_id)
 
+        obs_spec = validate_observation(
+            obs,
+            required_views=self.config.planner.views if self.config.planner.type != "noop" else tuple(self.config.actor.camera_keys.keys()),
+            require_goal_views=self.config.planner.goal_views if (self.config.planner.type != "noop" and self.config.planner.use_goal_views) else (),
+        )
+
         t_act_start = time.perf_counter()
         sync_cuda = self.config.logging.sync_cuda_for_timing
 
@@ -120,6 +127,10 @@ class DualSystemPolicy(_BasePolicy):
                     "parsed_plan": plan_res.to_dict(),
                 },
                 latency_ms=p_latency,
+                extra_inputs={
+                    "obs_spec": obs_spec,
+                    "tensor_spec": getattr(self.planner, "last_input_spec", None),
+                },
             )
 
         assert self._last_plan is not None
@@ -160,6 +171,10 @@ class DualSystemPolicy(_BasePolicy):
                 "act_wall_ms": round(total_act_elapsed * 1000.0, 2),
             },
             latency_ms=a_latency,
+            extra_inputs={
+                "obs_spec": obs_spec,
+                "tensor_spec": getattr(self.actor, "last_input_spec", None),
+            },
         )
 
         self._memo = (episode_id, step, response)

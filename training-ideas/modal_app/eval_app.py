@@ -18,8 +18,28 @@ import modal
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 TRAINING_IDEAS_DIR = REPO_ROOT / "training-ideas"
-SAMPLE_OBS_DIR = REPO_ROOT / "scripts" / "sample_obs"
-RC_SDK_DIR = REPO_ROOT / "rc_sdk"
+SAMPLE_OBS_DIR = next(
+    (
+        p
+        for p in (
+            REPO_ROOT / "scripts" / "sample_obs",
+            REPO_ROOT / "reality-check-practice" / "starter" / "scripts" / "sample_obs",
+        )
+        if p.is_dir()
+    ),
+    REPO_ROOT / "scripts" / "sample_obs",
+)
+RC_SDK_DIR = next(
+    (
+        p
+        for p in (
+            REPO_ROOT / "rc_sdk",
+            REPO_ROOT / "reality-check-practice" / "starter" / "rc_sdk",
+        )
+        if p.is_dir()
+    ),
+    REPO_ROOT / "rc_sdk",
+)
 
 APP_NAME = "rc-qwen-pi0-pipeline"
 VOLUME_NAME = "rc-hackathon-data"
