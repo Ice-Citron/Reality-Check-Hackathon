@@ -127,3 +127,16 @@
   `~/hackathon/synth_out/m2/`. See `REPORT.md` there for all results.
   The M2 benchmarks use the public base variation. Only the paired
   recorder check wrote a new LeRobot dataset during this milestone.
+
+## Recording inventory and Hugging Face check
+
+- The public `RA-1-618/reality-check-m1-bolt-to-tray` dataset matches
+  all 184 local files under `data/`, `meta/`, `videos/` and `sidecars/`
+  at Hugging Face revision `6875d8a301bb`. It contains 20 episodes,
+  3,500 aligned frames and 60 training-camera videos.
+- The 556 qualifying M2 benchmark trials ran with recording disabled.
+  Their logs cover 268,454 steps. The separate recorded M2 pair at
+  seed 16015 passed an offline stock LeRobot recheck of the reference
+  feature schema, 431 actions and labels, and three camera streams.
+- Together the saved datasets contain 21 episodes and 3,931 aligned
+  frames. The four stitched review clips show existing episodes.
