@@ -2,8 +2,8 @@
 
 ## View the videos
 
-- [Seed 0: scores, latency, memory, and MP4 downloads](public-seed-0-metrics/)
-- [Watch the seed 0 videos via raw.githack.com](https://raw.githack.com/Ice-Citron/Reality-Check-Hackathon/sahana-branch/training-ideas/results/public-seed-0-metrics/index.html)
+- [Seed 0, Qwen + Pi0: scores, latency, memory, and MP4 downloads](public-seed-0-metrics/) · [Watch on raw.githack.com](https://raw.githack.com/Ice-Citron/Reality-Check-Hackathon/sahana-branch/training-ideas/results/public-seed-0-metrics/index.html)
+- [Seed 0, Pi0 only: comparison, latency, memory, and MP4 downloads](public-seed-0-no-planner/) · [Watch on raw.githack.com](https://raw.githack.com/Ice-Citron/Reality-Check-Hackathon/sahana-branch/training-ideas/results/public-seed-0-no-planner/index.html)
 
 If raw.githack.com shows an external-content notice, select **Open the page**.
 You can also download the result folder and open its

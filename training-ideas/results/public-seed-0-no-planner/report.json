@@ -1,0 +1,294 @@
+{
+  "scorer": "engine-v2",
+  "total": 0.0,
+  "breakdown": {
+    "bolt_to_tray": 0.0,
+    "bolt_and_nut_to_fixture": 0.0
+  },
+  "episodes": [
+    {
+      "task": "bolt_to_tray",
+      "seed": 0,
+      "success": false,
+      "score": 0.0,
+      "steps": 1200,
+      "quality": 0.0,
+      "quality_limit": null,
+      "end_reason": null,
+      "failure_code": null,
+      "clamps": {
+        "tcp_speed": {
+          "tcp": 379
+        }
+      },
+      "held": {},
+      "act": {
+        "calls": 75,
+        "total_s": 37.346,
+        "p50_ms": 492.2,
+        "p95_ms": 547.6,
+        "mean_ms": 497.9,
+        "max_ms": 587.1,
+        "per_call_ms": [
+          473.8,
+          497.7,
+          487.3,
+          503.0,
+          470.9,
+          479.0,
+          495.7,
+          500.1,
+          488.6,
+          486.7,
+          498.5,
+          482.0,
+          478.7,
+          518.3,
+          510.2,
+          503.2,
+          482.8,
+          479.8,
+          520.8,
+          522.6,
+          509.3,
+          505.1,
+          504.5,
+          508.6,
+          492.6,
+          490.1,
+          495.5,
+          479.4,
+          487.2,
+          502.1,
+          475.2,
+          482.9,
+          486.1,
+          498.8,
+          491.1,
+          491.6,
+          477.8,
+          488.8,
+          474.5,
+          517.2,
+          511.4,
+          517.6,
+          492.7,
+          479.2,
+          488.4,
+          476.8,
+          587.1,
+          585.9,
+          483.1,
+          499.3,
+          491.7,
+          531.0,
+          497.5,
+          473.2,
+          501.4,
+          510.3,
+          512.1,
+          514.1,
+          547.6,
+          567.9,
+          487.4,
+          484.0,
+          504.0,
+          499.1,
+          491.6,
+          476.9,
+          484.7,
+          503.2,
+          492.2,
+          474.9,
+          488.6,
+          484.2,
+          486.4,
+          500.9,
+          481.6
+        ]
+      },
+      "safety_peaks": {
+        "tcp_force_n": 156.3112872908941,
+        "momentum_kg_m_s": 16.60499623435346,
+        "power_w": 356.8508802081218
+      },
+      "video": "bolt_to_tray-seed-0.mp4",
+      "memory": {
+        "cpu_rss_peak_mib": 9354.7,
+        "gpu_used_peak_mib": 16487.0,
+        "samples": {
+          "cpu": 1136,
+          "gpu": 1136
+        },
+        "sample_interval_s": 0.5
+      },
+      "budget_used_s": 37.346,
+      "simulated_s": 60.0
+    },
+    {
+      "task": "bolt_and_nut_to_fixture",
+      "seed": 0,
+      "success": false,
+      "score": 0.0,
+      "steps": 1200,
+      "quality": 0.0,
+      "quality_limit": null,
+      "end_reason": null,
+      "failure_code": null,
+      "clamps": {
+        "tcp_speed": {
+          "tcp": 273
+        }
+      },
+      "held": {},
+      "act": {
+        "calls": 75,
+        "total_s": 37.219,
+        "p50_ms": 493.7,
+        "p95_ms": 522.2,
+        "mean_ms": 496.3,
+        "max_ms": 580.6,
+        "per_call_ms": [
+          466.9,
+          491.4,
+          488.1,
+          496.1,
+          531.2,
+          488.4,
+          479.5,
+          507.9,
+          506.3,
+          479.2,
+          492.4,
+          511.3,
+          508.2,
+          492.2,
+          496.4,
+          489.6,
+          501.6,
+          502.7,
+          501.5,
+          492.6,
+          492.7,
+          482.2,
+          509.3,
+          483.6,
+          504.2,
+          497.7,
+          486.8,
+          512.5,
+          514.8,
+          498.3,
+          510.9,
+          477.6,
+          502.4,
+          480.3,
+          522.0,
+          511.9,
+          522.2,
+          512.9,
+          508.3,
+          483.0,
+          528.5,
+          494.6,
+          488.1,
+          481.1,
+          491.4,
+          487.2,
+          487.8,
+          476.6,
+          486.9,
+          484.9,
+          478.7,
+          495.5,
+          488.8,
+          481.8,
+          501.0,
+          479.7,
+          499.7,
+          502.9,
+          512.1,
+          580.6,
+          488.9,
+          477.9,
+          491.6,
+          494.9,
+          500.7,
+          497.2,
+          493.7,
+          483.8,
+          503.3,
+          480.1,
+          497.1,
+          478.0,
+          489.6,
+          496.8,
+          480.4
+        ]
+      },
+      "safety_peaks": {
+        "tcp_force_n": 0.0,
+        "momentum_kg_m_s": 16.329411763706553,
+        "power_w": 475.5565150093888
+      },
+      "video": "bolt_and_nut_to_fixture-seed-0.mp4",
+      "memory": {
+        "cpu_rss_peak_mib": 8946.44,
+        "gpu_used_peak_mib": 16487.0,
+        "samples": {
+          "cpu": 1125,
+          "gpu": 1125
+        },
+        "sample_interval_s": 0.5
+      },
+      "budget_used_s": 37.219,
+      "simulated_s": 60.0
+    }
+  ],
+  "startup_by_task": {
+    "bolt_to_tray": {
+      "readyz_s": 166.34,
+      "warmup_s": 2.5,
+      "warmup_acts": 3
+    },
+    "bolt_and_nut_to_fixture": {
+      "readyz_s": 168.25,
+      "warmup_s": 2.05,
+      "warmup_acts": 3
+    }
+  },
+  "act_budget_s": 90.0,
+  "metadata": {
+    "model": "Sahana16/rc-qwen-pi0-weights",
+    "revision": "e9d54afe495874c7cf0288c34852bd211cf6becd",
+    "policy_image": "ghcr.io/lucasucal/rc-policy@sha256:35798e9e7beb1bad67e375b3b8b6ad4173672dd4bd72c33e182bfba9ea3850f4",
+    "gpu": "A100-80GB",
+    "dataset": "w3joe/reality-check-dataset",
+    "dataset_revision": "39a058fa0a71ab0ae60dbdc14a83bab9e4964551",
+    "policy_repo": "https://github.com/Sahanave/rc-qwen-pi0-policy",
+    "policy_ref": "7b9bbb2bf02efa4c03f65af5e52d2e70cdfb111d",
+    "planner_disabled": true,
+    "planner_disabled_by": "submission YAML default",
+    "dataset_examples": {
+      "bolt_to_tray": [
+        {
+          "dataset_task": "bolt_to_tray",
+          "url": "https://huggingface.co/datasets/w3joe/reality-check-dataset/blob/39a058fa0a71ab0ae60dbdc14a83bab9e4964551/bolt_to_tray/ep_20261128_074944.json"
+        }
+      ],
+      "bolt_and_nut_to_fixture": [
+        {
+          "dataset_task": "bolt_to_fixture",
+          "url": "https://huggingface.co/datasets/w3joe/reality-check-dataset/blob/39a058fa0a71ab0ae60dbdc14a83bab9e4964551/bolt_to_tray/ep_20261128_085139.json"
+        },
+        {
+          "dataset_task": "nut_to_fixture",
+          "url": "https://huggingface.co/datasets/w3joe/reality-check-dataset/blob/39a058fa0a71ab0ae60dbdc14a83bab9e4964551/bolt_to_tray/ep_20261128_084028.json"
+        }
+      ]
+    },
+    "modal_app": "https://modal.com/apps/venkatesh-sahana1606/main/ap-waHRX20YyBgZ7xpOxT6YVh",
+    "offline_selftest": "ALL PASS",
+    "execution": "One offline self-test and two offline task workers in parallel"
+  }
+}
