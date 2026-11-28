@@ -74,10 +74,22 @@ class Pi0Actor(BaseActor):
         self.policy = self.policy.to(device=self.device)
         self.policy.eval()
 
+        overrides: dict[str, Any] = {"device_processor": {"device": self.device}}
+        from pathlib import Path
+
+        source_path = Path(source)
+        for cand in (
+            source_path / "paligemma_tokenizer",
+            source_path.parent / "paligemma_tokenizer",
+        ):
+            if cand.is_dir():
+                overrides["tokenizer_processor"] = {"tokenizer_name": str(cand)}
+                break
+
         self.preprocess, self.postprocess = make_pre_post_processors(
             self.policy.config,
             pretrained_path=source,
-            preprocessor_overrides={"device_processor": {"device": self.device}},
+            preprocessor_overrides=overrides,
         )
         self.reset()
 
