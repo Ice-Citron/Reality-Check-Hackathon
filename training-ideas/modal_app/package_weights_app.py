@@ -111,10 +111,14 @@ def package_upload_and_selftest(
 def verify_hf_revision_selftest(
     repo_id: str = "Sahana16/rc-qwen-pi0-weights",
     revision: str = "e9d54afe495874c7cf0288c34852bd211cf6becd",
-    policy_repo_url: str = "https://github.com/Sahanave/rc-qwen-pi0-policy.git",
+    policy_repo: str = "Sahanave/rc-qwen-pi0-policy",
+    policy_ref: str = "main",
 ) -> dict[str, Any]:
-    """Clone the public policy repo, download the public HF snapshot unauthenticated, and run offline selftest.py."""
+    """Download the public GitHub policy tarball + public HF snapshot unauthenticated and run offline selftest.py."""
+    import io
     import shutil
+    import tarfile
+    import urllib.request
     from huggingface_hub import snapshot_download
 
     snap_dir = Path("/tmp/hf_snapshot")
@@ -127,13 +131,19 @@ def verify_hf_revision_selftest(
         token=False,
     )
 
-    sub_dir = Path("/tmp/rc_submission")
-    if sub_dir.exists():
-        shutil.rmtree(sub_dir)
-    subprocess.run(
-        ["git", "clone", "--depth", "1", policy_repo_url, str(sub_dir)],
-        check=True,
-    )
+    extract_root = Path("/tmp/rc_submission_extract")
+    if extract_root.exists():
+        shutil.rmtree(extract_root)
+    extract_root.mkdir(parents=True)
+    tarball_url = f"https://codeload.github.com/{policy_repo}/tar.gz/{policy_ref}"
+    with urllib.request.urlopen(tarball_url) as resp:
+        raw = resp.read()
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tf:
+        tf.extractall(extract_root)
+    extracted_dirs = [p for p in extract_root.iterdir() if p.is_dir()]
+    if len(extracted_dirs) != 1:
+        raise RuntimeError(f"Expected 1 extracted repo dir, got: {extracted_dirs}")
+    sub_dir = extracted_dirs[0]
 
     env = dict(os.environ)
     env["HF_HUB_OFFLINE"] = "1"
@@ -155,7 +165,8 @@ def verify_hf_revision_selftest(
     if proc.returncode != 0:
         raise RuntimeError(f"selftest.py failed with returncode={proc.returncode}")
     return {
-        "policy_repo_url": policy_repo_url,
+        "policy_repo": f"https://github.com/{policy_repo}",
+        "policy_ref": policy_ref,
         "repo_id": repo_id,
         "revision": revision,
         "selftest_returncode": proc.returncode,
