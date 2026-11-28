@@ -1,0 +1,126 @@
+"""Unit and schema v3 contract tests for the config-driven planner + actor pipeline."""
+
+from __future__ import annotations
+
+import base64
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from inference.config import ActorConfig, LoggingConfig, PipelineConfig, PlannerConfig, load_config
+from inference.interfaces import HOME_Q, JOINT_TARGET_LIMITS, MAX_JOINT_DELTA, TargetTracker
+from inference.pipeline import DualSystemPolicy
+from inference.planners.qwen_vl import parse_planner_json
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+SAMPLE_DIR = REPO_ROOT / "scripts" / "sample_obs"
+
+
+def _sample_obs(step: int = 0, episode_id: str = "test-ep", gripper: float = 0.9968) -> dict[str, Any]:
+    def _b64(name: str) -> str:
+        return base64.b64encode((SAMPLE_DIR / f"{name}.jpg").read_bytes()).decode("ascii")
+
+    return {
+        "schema_version": 3,
+        "episode_id": episode_id,
+        "step": step,
+        "task_id": "bolt_to_tray",
+        "instruction": "Pick up the bolt and place it in the tray.",
+        "images": {"wrist": _b64("wrist"), "left": _b64("left"), "right": _b64("right")},
+        "goal": {"wrist": _b64("goal-wrist"), "left": _b64("goal-left"), "right": _b64("goal-right")},
+        "proprio": {
+            "joint_pos": list(HOME_Q),
+            "joint_vel": [0.0] * 6,
+            "gripper": gripper,
+            "ee_pos": [0.5254, -0.0664, 0.3974],
+            "ee_quat": [-0.00399741, 0.00645401, 0.99997064, -0.0010422],
+        },
+    }
+
+
+def test_default_yaml_config_and_prompt_load() -> None:
+    cfg = load_config()
+    assert cfg.planner.type == "qwen_vl"
+    assert cfg.planner.attn_implementation == "sdpa"
+    assert cfg.actor.type == "lerobot_pi0"
+    assert cfg.actor.chunk_size == 16
+    prompt = cfg.planner.resolve_prompt(base_dir=cfg.base_dir)
+    assert "UR12e" in prompt and "actor_instruction" in prompt
+
+
+def test_parse_planner_json_strict_and_fenced_and_fallback() -> None:
+    fenced = '```json\n{"scene_summary":"ok","plan":[{"id":0}],"current_step_index":0,"current_step_status":"in_progress","actor_instruction":"pick smaller bolt"}\n```'
+    res = parse_planner_json(fenced, fallback_instruction="fallback")
+    assert res.parse_error is None
+    assert res.actor_instruction == "pick smaller bolt"
+    assert res.current_step_status == "in_progress"
+
+    bad = parse_planner_json("not valid json at all", fallback_instruction="fallback instr")
+    assert bad.parse_error is not None
+    assert bad.actor_instruction == "fallback instr"
+
+
+def test_target_tracker_clamps_steps_and_elbow_limit() -> None:
+    tracker = TargetTracker(max_joint_delta=MAX_JOINT_DELTA)
+    act, clamped = tracker.apply_delta([0.2, -0.2, 0.0, 0.0, 0.0, 0.0], gripper=1.5)
+    assert act["values"][0] == pytest.approx(0.05)
+    assert act["values"][1] == pytest.approx(-0.05)
+    assert act["gripper"] == pytest.approx(1.0)
+    assert clamped == 2
+
+    # Push elbow past -160 deg limit (-2.7925 rad) from HOME_Q[2] = -2.076 rad.
+    for _ in range(30):
+        tracker.apply_delta([0.0, 0.0, -0.05, 0.0, 0.0, 0.0], gripper=0.5)
+    assert tracker.target[2] >= -JOINT_TARGET_LIMITS[2] - 1e-9
+
+
+def test_dual_system_policy_chunking_replan_and_telemetry(tmp_path: Path) -> None:
+    committed = {"count": 0}
+    cfg = PipelineConfig(
+        planner=PlannerConfig(type="noop", model_path="noop", replan_every_chunks=2),
+        actor=ActorConfig(type="mock", model_path="mock", chunk_size=16),
+        logging=LoggingConfig(
+            enabled=True,
+            run_id="unit_test_run",
+            log_dir=str(tmp_path),
+            save_images=True,
+            sync_cuda_for_timing=False,
+        ),
+    )
+    policy = DualSystemPolicy(config=cfg, commit_fn=lambda: committed.__setitem__("count", committed["count"] + 1))
+    policy.load()
+
+    # Step 0 -> planner + actor
+    r0 = policy.act(_sample_obs(step=0, episode_id="ep1"))
+    assert r0["type"] == "action_chunk"
+    assert r0["chunk_len"] == 16
+    assert len(r0["actions"]) == 16
+    for a in r0["actions"]:
+        assert a["type"] == "joint_delta"
+        assert len(a["values"]) == 6
+        assert all(-MAX_JOINT_DELTA <= v <= MAX_JOINT_DELTA for v in a["values"])
+        assert 0.0 <= a["gripper"] <= 1.0
+
+    # Memoization: identical (episode_id, step) returns identical response without extra logs.
+    assert policy.act(_sample_obs(step=0, episode_id="ep1")) == r0
+
+    # Step 16 -> actor only (replan_every_chunks=2)
+    r1 = policy.act(_sample_obs(step=16, episode_id="ep1"))
+    assert r1["type"] == "action_chunk"
+
+    # Step 32 -> replan triggers (2 chunks since last plan) + actor
+    policy.act(_sample_obs(step=32, episode_id="ep1"))
+    policy.flush_logs()
+
+    assert committed["count"] == 1
+    log_file = tmp_path / "unit_test_run" / "ep1.jsonl"
+    assert log_file.is_file()
+    records = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
+    components = [r["component"] for r in records]
+    assert components == ["planner", "actor", "actor", "planner", "actor"]
+    for rec in records:
+        assert "latency_ms" in rec and "episode_act_cumulative_s" in rec["latency_ms"]
+        assert "memory_mb" in rec and "combined_cpu_plus_gpu_peak" in rec["memory_mb"]
+        assert rec["inputs"]["image_refs"]
