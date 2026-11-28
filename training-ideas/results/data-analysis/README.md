@@ -95,6 +95,36 @@ No joint unit conversion, resampling, or camera rename **between datasets** is n
 
 To distinguish these explanations, hold the checkpoint and seeds fixed and compare the current evaluation against (a) the same tray/fixture scenes with controlled paraphrases, (b) matched scenes across room renderings, and (c) an action trace that measures first object contact, gripper close, and wrist/TCP limiting separately. Do not infer causality from just the loss or practice score.
 
+## Additional source: public task 2 fixture demonstrations
+
+[`RA-1-618/reality-check-public-task2-fixture` @ `508e2f681faf887bb3fbe6b373f6a8743482a52a`](https://huggingface.co/datasets/RA-1-618/reality-check-public-task2-fixture/tree/508e2f681faf887bb3fbe6b373f6a8743482a52a)
+(the pinned `v3.0` branch) is compatible without changing units, keys or video rate. It has
+**38 scripted MuJoCo episodes / 23,731 frames**. The LeRobot v3.0 features match the pinned real
+release exactly: same UR12e/Robotiq, seven float32 state/action values, three 640×360 H.264
+views at 20 Hz and separate velocity. Across all 38 Parquet files, the six action joints match
+the next measured state within each episode, and the largest absolute action-minus-state joint
+step was 0.04352 rad. As in the other releases, the seventh action value is the gripper command;
+here it ranges from 0.203 to 1.0, whereas M1 uses only 0 and 1.
+
+Unlike the real single-part insertions, **each kept replay chooses the smaller bolt in the
+presence of a larger decoy, places it in the matching hole, then seats the nut in the hex
+pocket**. All 38 trials report both goals complete and no clamps; the publisher selected them
+from 64 attempts after applying success, contact, clamp and decoy checks. That selection is
+not an evaluation of the learned policy. The dataset includes all three fixture wordings
+listed in the public table above (18 episodes total), among nine prompt variants. All kept
+replays use bolt-first order even though the public task accepts either order. Their reported
+seeds (20001–22055) do not overlap the practice seeds 0–3. As with the other sources, the data
+card does not declare a dataset license; it separately credits the fastener assets as CC BY 4.0.
+
+**Why train on all three?** The real videos teach the appearance and motion of a physical
+arm and all the individual skills. M1 adds bolt-to-tray practice in the simulator, with
+explicit bolt wording. The task 2 replays add the sequence missing from both earlier sources:
+choose the right bolt, finish its placement, then switch to the nut. A simple merge gives
+**151 episodes / 50,352 frames**: 45.9% real, 7.0% M1 and 47.1% fixture-sim frames.
+Recompute normalization on that full mix and keep all instruction texts. Measure simulated
+bolt, washer and two-part fixture performance separately: neither simulator source teaches
+washer-to-tray, and successful scripted replays omit many recovery behaviors.
+
 ## Reproduce
 
 `analyze.py REAL_ROOT M1_ROOT SIM_STARTS OUTPUT` reads the pinned Parquet shards and checks episode length, terminal marker and task accounting against metadata. For the illustrative grids it expects the three real video file-001 clips and three M1 file-000 clips copied to `samples/{left,wrist,right}.mp4` within each dataset root. It requires pandas, pyarrow, NumPy, matplotlib, Pillow and FFmpeg. `capture_sim_starts.py SIM_STARTS` uses the public `rc_engine` (MuJoCo 4.0.1, headless EGL) to reconstruct 16 reset observations. Plots do not require model inference, a GPU, or training.
