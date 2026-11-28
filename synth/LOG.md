@@ -196,3 +196,16 @@
   1,471 selected the nominal real cell and 992 selected recovery.
 - Regression tests passed for seeded proportions, physics rollback after
   interruption and identical recovery rollouts across task-variant swaps.
+- A panel across all 21 skills recorded 81/84 simulator successes and
+  76/84 usable trials. No action clamped. The wide tier passed 26/26.
+  Five successful trials failed the penetration filter. Three bolts
+  failed to lift clear.
+- Both public tasks produced 16 accepted LeRobot episodes in 16 attempts.
+  They contain 5,423 verified action steps and 16,269 decoded camera frames.
+  All 48 saved goal JPEGs matched the replay. The seven recorded recovery
+  moves returned the measured palm to within 1.14 mm of the planned hover
+  in XY. One fixture episode used 59.25 s of its 60 s budget.
+- The read-only v13 judged image with networking disabled passed a wide
+  nominal-real-cell recovery at seed 29894. An archived public-only M2
+  trial reproduced its score and 167 steps. See
+  `~/hackathon/synth_out/m4/REPORT.md` for the traces and both dataset proofs.
