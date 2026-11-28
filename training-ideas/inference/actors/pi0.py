@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping
 
 import numpy as np
 
 from ..interfaces import (
+    MAX_JOINT_DELTA,
     ActorResult,
     BaseActor,
     decode_jpeg_pil,
@@ -15,6 +16,7 @@ from ..interfaces import (
     resolve_torch_dtype,
 )
 from ..validation import validate_actor_inputs
+from .ur12e_limits import UR12eTargetTracker
 
 
 def _pil_to_chw_tensor(obs: dict[str, Any], camera_keys: dict[str, str]) -> dict[str, Any]:
@@ -50,6 +52,7 @@ def _normalize_action_rows(action: Any, max_rows: int) -> list[list[float]]:
 class Pi0Actor(BaseActor):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.tracker = UR12eTargetTracker(max_joint_delta=min(self.config.max_joint_delta, MAX_JOINT_DELTA))
         self.policy: Any = None
         self.preprocess: Any = None
         self.postprocess: Any = None
@@ -64,6 +67,7 @@ class Pi0Actor(BaseActor):
         self.device = resolve_device(self.config.device)
         source = self.config.model_path
         cfg = PreTrainedConfig.from_pretrained(source)
+        self._validate_camera_keys(cfg.image_features)
         cfg.device = self.device
         if hasattr(cfg, "num_steps"):
             cfg.num_steps = self.config.num_denoising_steps
@@ -112,15 +116,14 @@ class Pi0Actor(BaseActor):
             total_clamped += clamped
         return ActorResult(actions=actions, raw_actions=rows, clamped_joints=total_clamped)
 
-    def _resolve_camera_keys(self) -> dict[str, str]:
-        """Map Reality Check views (wrist/left/right) onto the loaded policy's expected image keys."""
-        configured = dict(self.config.camera_keys)
-        expected = list((getattr(self.policy.config, "image_features", None) or {}).keys())
-        if not expected or any(k in expected for k in configured.values()):
-            return configured
-        # Fallback for base checkpoints (e.g. lerobot/pi0_base using base_0_rgb / *_wrist_0_rgb).
-        view_order = ["left", "wrist", "right"]
-        return {view: feat for view, feat in zip(view_order, expected)}
+    def _validate_camera_keys(self, image_features: Mapping[str, Any]) -> None:
+        configured = self.config.camera_keys
+        expected = set(image_features)
+        if not expected or set(configured.values()) != expected or len(configured) != len(expected):
+            raise ValueError(
+                "pi0 actor.camera_keys must map each checkpoint image feature exactly once: "
+                f"configured {configured!r}, checkpoint expects {sorted(expected)!r}"
+            )
 
     def predict_chunk(self, obs: dict[str, Any], sub_instruction: str) -> ActorResult:
         import torch
@@ -134,7 +137,7 @@ class Pi0Actor(BaseActor):
             "observation.state": torch.tensor(state_vec, dtype=torch.float32),
             "task": sub_instruction,
         }
-        camera_keys = self._resolve_camera_keys()
+        camera_keys = self.config.camera_keys
         frame.update(_pil_to_chw_tensor(obs, camera_keys))
         batch = self.preprocess(frame)
         state_proj = getattr(getattr(self.policy, "model", None), "state_proj", None)
