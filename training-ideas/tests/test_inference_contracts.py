@@ -27,6 +27,7 @@ class Stat:
 def stub_lerobot(monkeypatch, actor, fault=None):
     camera_keys = actor.config.camera_keys
     cfg = SimpleNamespace(
+        dtype="float32",
         image_features=dict.fromkeys(camera_keys.values()) if fault != "camera" else {"wrong": None},
         input_features={"observation.state": SimpleNamespace(shape=(7,))},
         output_features={"action": SimpleNamespace(shape=(6 if fault == "action" else 7,))},
@@ -40,6 +41,8 @@ def stub_lerobot(monkeypatch, actor, fault=None):
     def policy(path, *, config, strict, local_files_only):
         assert path == actor.config.model_path and strict and local_files_only
         assert config.device == "cpu"
+        if actor.config.type == "lerobot_pi0":
+            assert config.dtype == "float32"
         loaded = SimpleNamespace(config=config, reset=lambda: None)
         loaded.to = lambda **kwargs: loaded
         loaded.eval = lambda: loaded
@@ -69,7 +72,8 @@ def stub_lerobot(monkeypatch, actor, fault=None):
 
 @pytest.mark.parametrize("kind", sorted(ACTOR_REGISTRY))
 def test_registered_actor_load_act_and_legacy_alias(kind, tmp_path, monkeypatch):
-    cfg = ActorConfig(type=kind, model_path=str(tmp_path), device="cpu", chunk_size=2, max_joint_delta=0.1)
+    cfg = ActorConfig(type=kind, model_path=str(tmp_path), device="cpu", dtype="bfloat16" if kind == "lerobot_pi0" else "float32",
+                      chunk_size=2, max_joint_delta=0.1)
     actor = ACTOR_REGISTRY[kind](cfg)
     obs = {"proprio": {"joint_pos": HOME_Q, "gripper": 0.7}}
     if kind != "mock":

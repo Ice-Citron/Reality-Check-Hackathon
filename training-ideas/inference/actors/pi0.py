@@ -16,7 +16,6 @@ class Pi0Actor(LeRobotActor):
         from lerobot.policies.pi0.modeling_pi0 import PI0Policy
 
         cfg = self._checkpoint_config(model)
-        cfg.dtype = {"bf16": "bfloat16", "fp16": "float16", "fp32": "float32"}.get(model.dtype, model.dtype)
         if hasattr(cfg, "num_steps"):
             cfg.num_steps = self.config.num_denoising_steps
         if hasattr(cfg, "n_action_steps"):
