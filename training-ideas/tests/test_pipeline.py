@@ -186,13 +186,13 @@ def test_actor_only_passes_task_instruction_without_constructing_planner(
     )
     monkeypatch.setenv("RC_DISABLE_PLANNER", "1" if enable_via_env else "0")
     instructions: list[str] = []
-    predict_chunk = MockActor.predict_chunk
+    act = MockActor.act
 
     def capture_instruction(actor: MockActor, obs: dict[str, Any], instruction: str) -> ActorResult:
         instructions.append(instruction)
-        return predict_chunk(actor, obs, instruction)
+        return act(actor, obs, instruction)
 
-    monkeypatch.setattr(MockActor, "predict_chunk", capture_instruction)
+    monkeypatch.setattr(MockActor, "act", capture_instruction)
     policy = DualSystemPolicy(config_file)
     assert policy.planner is None
     policy.load()

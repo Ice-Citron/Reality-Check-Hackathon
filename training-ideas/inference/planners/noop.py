@@ -9,10 +9,7 @@ from ..interfaces import BasePlanner, PlanResult, register_planner
 
 @register_planner("noop")
 class NoopPlanner(BasePlanner):
-    def load(self) -> None:
-        return None
-
-    def plan(self, obs: dict[str, Any], prev_plan: PlanResult | None) -> PlanResult:
+    def _plan(self, obs: dict[str, Any], prev_plan: PlanResult | None) -> PlanResult:
         instruction = str(obs.get("instruction", ""))
         return PlanResult(
             actor_instruction=instruction,

@@ -64,7 +64,7 @@ class DualSystemPolicy(_BasePolicy):
 
     def load(self) -> None:
         if self.planner is not None:
-            self.planner.load()
+            self.planner.load_offline()
         self.actor.load()
 
     def _reset_episode(self, episode_id: str) -> None:
@@ -147,7 +147,7 @@ class DualSystemPolicy(_BasePolicy):
         a_timer = CallTimer(sync_cuda=sync_cuda)
         a_timer.start()
         a_timer.mark_inference_start()
-        actor_res = self.actor.predict_chunk(obs, sub_instruction)
+        actor_res = self.actor.act(obs, sub_instruction)
         a_timer.mark_inference_end()
         a_latency = a_timer.stop()
 
