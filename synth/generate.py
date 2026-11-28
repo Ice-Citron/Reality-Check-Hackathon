@@ -1,4 +1,4 @@
-"""Record the M1 slice under ~/hackathon/synth_out and resume complete seeds."""
+"""Record a skill under ~/hackathon/synth_out and resume complete seeds."""
 
 import argparse
 import fcntl
@@ -12,7 +12,7 @@ import time
 from lerobot.datasets.aggregate import aggregate_datasets
 
 from .record import Recorder, write_json
-from .simulator import check_seed, environment, rollout
+from .simulator import SKILLS, check_seed, environment, rollout
 
 
 OUT = Path.home() / "hackathon" / "synth_out"
@@ -38,8 +38,9 @@ def record_seed(env, work, seed, index, commit):
             stage = Path(tmp) / "trial"
             stage.mkdir()
             start = time.monotonic()
-            recorder = Recorder(stage, index, commit)
-            trial = rollout(env, SKILL, seed, sink=recorder)
+            skill = env.task_def.task_id
+            recorder = Recorder(stage, index, commit, skill)
+            trial = rollout(env, skill, seed, sink=recorder)
             recorder.finish(trial)
             trial["wall_seconds"] = time.monotonic() - start
             trial["episode_index"] = index
@@ -60,7 +61,8 @@ def assemble(accepted, trials, target):
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         stage = Path(tmp) / "slice"
         aggregate_datasets(
-            [f"local/seed-{t['seed']}" for _, t in accepted], "local/slice",
+            [f"local/seed-{t['seed']}" for _, t in accepted],
+            f"local/{target.name}",
             roots=[p / "dataset" for p, _ in accepted], aggr_root=stage,
             concatenate_data=False, concatenate_videos=False)
         for i, (p, _) in enumerate(accepted):
@@ -69,8 +71,9 @@ def assemble(accepted, trials, target):
         stage.rename(target)
 
 
-def generate(first, count, commit):
-    target = OUT / "slice"
+def generate(first, count, commit, skill=SKILL):
+    target = OUT / "slice" if skill == SKILL else OUT / "skills" / skill
+    target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         trials = json.loads((target / "trials.json").read_text())
         kept = sum(t["kept"] for t in trials)
@@ -78,10 +81,10 @@ def generate(first, count, commit):
             print(f"Slice already complete at {target}")
             return
         raise FileExistsError(f"A different slice exists at {target}")
-    work = OUT / "checkpoints" / f"{SKILL}-{first}-{commit[:12]}"
+    work = OUT / "checkpoints" / f"{skill}-{first}-{commit[:12]}"
     work.mkdir(parents=True, exist_ok=True)
     accepted, trials = [], []
-    env = environment(SKILL, render=True)
+    env = environment(skill, render=True)
     try:
         seed = first
         while len(accepted) < count:
@@ -100,6 +103,7 @@ def generate(first, count, commit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--skill", choices=SKILLS, default=SKILL)
     parser.add_argument("--first-seed", type=int, default=10000)
     parser.add_argument("--count", type=int, default=20)
     args = parser.parse_args()
@@ -109,7 +113,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with (OUT / ".generate.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        generate(args.first_seed, args.count, provenance())
+        generate(args.first_seed, args.count, provenance(), args.skill)
 
 
 if __name__ == "__main__":

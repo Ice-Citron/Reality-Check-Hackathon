@@ -9,6 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from .control import ArmController
+from .placements import GraspFailure
 from .poses import NoisyPoses, Pose
 from .skills import SKILLS
 
@@ -41,10 +42,17 @@ class TruePoses:
             quat, scalar_first=True).as_matrix())
 
 
+class DemonstrationEnv(TabletopEnv):
+    def _draw_episode(self, seed, profile_name, room=None):
+        episode, layout = super()._draw_episode(seed, profile_name, room)
+        self.start_states = {k: v.pose for k, v in layout.items()}
+        return episode, layout
+
+
 def environment(skill, render=False):
     path = Path(__file__).parent / "tasks" / f"{skill}.json"
     task = TableTask.from_json(json.loads(path.read_text()))
-    env = TabletopEnv(task)
+    env = DemonstrationEnv(task)
     env.configure_episode("three_view", None)
     env.render = render
     return env
@@ -90,10 +98,22 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
     deep_runs = {}
     longest = 0
     clamped = False
+    max_delta = 0.
     result = None
     phase = ""
     reason = ""
-    for waypoint in SKILLS[skill](source):
+    if skill == "m30_tray_lying":
+        waypoints = SKILLS[skill](source)
+    else:
+        waypoints = SKILLS[skill](source, variant=env.variant)
+    while True:
+        try:
+            waypoint = next(waypoints)
+        except StopIteration:
+            break
+        except GraspFailure as exc:
+            reason = str(exc)
+            break
         phase = waypoint.phase
         try:
             commands = list(arm.trajectory(waypoint, speed))
@@ -101,6 +121,9 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
             reason = str(exc)
             break
         for dq in commands:
+            max_delta = max(max_delta, float(np.abs(dq).max()))
+            if max_delta > 0.045:
+                raise ValueError("Expert exceeded the 0.045 rad joint limit")
             if sink:
                 sink.before(env, obs, waypoint)
             before = env.target.copy()
@@ -117,7 +140,7 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
                 break
         if trace:
             print(phase, env.step_count, "tcp", np.round(obs.ee_pos, 3),
-                  "bolt", np.round(poses.part("bolt").pos, 3),
+                  waypoint.name, np.round(poses.part(waypoint.name).pos, 4),
                   "target", np.round(waypoint.tcp.pos, 3), "deep", longest,
                   file=sys.stderr)
         if result.done:
@@ -133,8 +156,13 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
     if env.last_eval and not env.last_eval.decoys_clear:
         reasons.append("decoy")
     return dict(skill=skill, seed=seed, position_mm=position_mm,
+                start_states=env.start_states, variant=env.variant,
+                order=[g.part for g in env.task.goals],
+                goal_status=[g.met for g in env.last_eval.goals]
+                if env.last_eval else [],
                 rotation_deg=rotation_deg, success=success, kept=not reasons,
                 reasons=reasons, steps=env.step_count, phase=phase,
+                max_joint_delta_rad=max_delta,
                 max_penetration_run=longest, clamped=clamped,
                 quality=result.quality if result else 0.0,
                 score=result.score if result else 0.0)

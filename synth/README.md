@@ -3,6 +3,10 @@
 M1 covers `m30_tray_lying`. It uses a physical pinch grasp and the
 public simulator's success signal. All eight phase labels appear in the slice.
 
+M2 adds seven tray skills, three bores, three hex pockets, six ordered
+pairings and the two public tasks. Each JSON filename in `tasks/` is
+also its skill ID, without the extension.
+
 ## Run from the repository root
 
 Set `RC_PACK` to the local organisers' pack. It must contain
@@ -30,6 +34,14 @@ The default uses seeds from 10000 until it accepts 20 episodes.
 Each seed gets a checkpoint. An interrupted run reuses complete checkpoints
 for that generator revision. The final dataset appears at
 `~/hackathon/synth_out/slice` after all shards pass the simulator checks.
+
+Use `--skill` to record a kit task. For example:
+
+```sh
+synth/.venv/bin/python -m synth.generate --skill nut_m30_to_hex_m30 --count 8
+```
+
+Each kit dataset goes under `~/hackathon/synth_out/skills/<skill>/`.
 
 ## Use the skill with another pose source
 
@@ -62,6 +74,42 @@ synth/.venv/bin/python -m synth.evaluate --skill m30_tray_lying \
 Each CSV row gives successes, attempts, the simulator success rate and the
 count that also passes all data filters. Use `--noise` more than once
 for a curve. The seed list accepts comma-separated values and closed ranges.
+
+## Test a group by start state
+
+```sh
+synth/.venv/bin/python -m synth.benchmark --group D --first-seed 16000 --per-state 5
+```
+
+The benchmark selects a seed panel from the public spawn weights for
+each combination of variant and goal-part start poses. It reports the
+actual start states returned by the simulator's layout draw. The simulator
+can substitute a lying start when a leaning bolt lacks room. Each trial
+ends on simulator completion, skill exhaustion, a failed lift or an
+unreachable waypoint. The CSV reports successes, attempts and episodes
+that pass all data filters. The JSONL preserves the seed and reason codes.
+Both files go under `~/hackathon/synth_out/m2/`.
+
+Each paired JSON has two ordered variants. The first places the bolt
+first. The second places the nut first. A different-size bolt is a decoy.
+Each bolt size and nut size occurs in two of the six pairings.
+To call a variant directly, use `SKILLS[id](poses, variant=index)`.
+The public simulator adapter selects the variant for its seed.
+
+For a planner-selected target, call the primitive directly:
+
+```python
+from synth.placements import Placement, placement
+
+goal = Placement(name="small_bolt", part="bolt_m16x50", seat="bore_m16")
+waypoints = placement(poses, goal, crowded=True)
+```
+
+Use the observed object ID for `name` and the kit ID for `part`.
+Advance the iterator as each waypoint finishes. The later waypoints
+use fresh part estimates. Multi-part scenes use fixture clearance
+when choosing a grasp. They allow one new grasp after a missed lift.
+The `regrasp` flag marks intermediate staging or recovery waypoints.
 
 ## Load and check the slice
 

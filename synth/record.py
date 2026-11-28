@@ -71,13 +71,14 @@ def lighting(seed):
 
 
 class Recorder:
-    def __init__(self, directory, episode_index, commit):
+    def __init__(self, directory, episode_index, commit,
+                 skill="m30_tray_lying"):
         self.path = directory
         self.index = episode_index
         self.commit = commit
         self.labels = []
         self.dataset = LeRobotDataset.create(
-            "local/m30_tray_lying", 20, features(), root=directory / "dataset",
+            f"local/{skill}", 20, features(), root=directory / "dataset",
             robot_type="ur12e_robotiq_2f140", video_backend="pyav",
             rgb_encoder=RGBEncoderConfig(vcodec="h264", g=2, crf=18,
                                          preset="veryfast"),
@@ -90,6 +91,16 @@ class Recorder:
         self.true = TruePoses(env)
         self.parts = [p.name for p in env.task.parts] + list(env.active_clutter)
         self.task = env.episode.instruction
+        goals = env.task.goals
+        self.phrases = {}
+        for goal in goals:
+            kit = env.task.part(goal.part).part
+            kind = kit.shape
+            peers = [p for p in env.task.parts if p.part.shape == kind]
+            if len(peers) > 1:
+                others = [p.part.diameter for p in peers if p.name != goal.part]
+                size = "smaller" if kit.diameter < min(others) else "larger"
+                self.phrases[goal.part] = f"{size} {kind}"
         for name, jpeg in env.spec.episode_goal.jpeg(90).items():
             (self.side / f"goal_{name}.jpg").write_bytes(b64decode(jpeg))
         realised = asdict(env.episode)
@@ -100,14 +111,18 @@ class Recorder:
             env.episode.light_scale)
         self.metadata = dict(
             episode_index=self.index, task_id=env.task.task_id,
-            instruction=self.task, seed=seed, start_state="lying",
+            instruction=self.task, seed=seed, start_state=(
+                env.start_states[goals[0].part] if len(goals) == 1
+                else dict(env.start_states)),
             variation=realised, tier="public", recovery=False,
             part_ids={k: env._parts[k].part.part_id for k in self.parts},
             initial_poses={k: pose_values(self.true.part(k))
                            for k in self.parts},
             physics_multipliers=dict(part_mass=1, part_friction=1,
                                      pad_friction=1, table_friction=1),
-            speed_scale=speed, expert_version="m30-tray-v1",
+            speed_scale=speed, expert_version=(
+                "m30-tray-v1" if env.task.task_id == "m30_tray_lying"
+                else "kit-v2"),
             synth_commit=self.commit,
             goal_images={k: f"goal_{k}.jpg" for k in VIEWS})
         self.fixture = np.r_[env.fixture_pose.x, env.fixture_pose.y,
@@ -124,8 +139,11 @@ class Recorder:
                 self.frame[f"observation.images.{name}"] = np.array(im)
         self.label = dict(
             episode_index=self.index, frame_index=env.step_count,
-            phase=wp.phase, sub_instruction=sub_instruction(wp.phase),
-            target_part=PART["bolt_m30x100"], target_seat=SEAT["tray"],
+            phase=wp.phase, sub_instruction=sub_instruction(
+                "grasp" if wp.regrasp else wp.phase, wp.part, wp.seat,
+                self.phrases.get(wp.name)),
+            regrasp=wp.regrasp,
+            target_part=PART[wp.part], target_seat=SEAT[wp.seat],
             ee_pose_base=np.r_[obs.ee_pos, obs.ee_quat],
             true_part_poses={k: pose_values(self.true.part(k))
                              for k in self.parts},
@@ -144,7 +162,7 @@ class Recorder:
         if trial["kept"]:
             self.dataset.save_episode()
         else:
-            self.dataset.clear_episode_buffer()
+            self.dataset.clear_episode_buffer(delete_images=False)
         self.dataset.finalize()
         if not trial["kept"]:
             return

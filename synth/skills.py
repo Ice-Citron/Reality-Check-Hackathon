@@ -1,28 +1,11 @@
 """Offline waypoint skills. Each call consumes only an injected pose source."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
 
 import numpy as np
 
 from .poses import Pose, PoseSource
-
-
-@dataclass(frozen=True)
-class Waypoint:
-    phase: str
-    tcp: Pose
-    gripper: float
-    settle_steps: int
-
-
-def top_down(axis, reference):
-    x = np.array([axis[0], axis[1], 0.0])
-    x /= np.linalg.norm(x)
-    if x @ reference < 0:
-        x = -x
-    z = np.array([0.0, 0.0, -1.0])
-    return np.column_stack((x, np.cross(z, x), z))
+from .placements import Waypoint, task_skills, top_down
 
 
 def m30_tray_lying(poses: PoseSource) -> Iterator[Waypoint]:
@@ -50,4 +33,4 @@ def m30_tray_lying(poses: PoseSource) -> Iterator[Waypoint]:
     yield Waypoint("retreat", Pose(place + above, place_rot), 1.0, 12)
 
 
-SKILLS = {"m30_tray_lying": m30_tray_lying}
+SKILLS = {**task_skills(), "m30_tray_lying": m30_tray_lying}

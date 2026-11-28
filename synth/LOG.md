@@ -47,3 +47,55 @@
 - Three 1920 × 360 previews show seeds 10000, 10001 and 10005.
   Dataset, previews and machine-readable proof are under
   `~/hackathon/synth_out/`. Next decision: Rucha's M1 video review.
+
+## M2 · Group A
+
+- Tested eight fresh seeds per skill and start state from seed 14000.
+  All seven parts reached the tray. The simulator accepted 125/128 trials.
+  All 125 passed the data filters. Leaning M16 bolts passed 5/8.
+  Each of the other 15 combinations passed 8/8.
+- Full-force closure on small parts initially exceeded the pad-depth
+  limit. Measured the free jaw aperture against the gripper command.
+  Set a part-specific grip width and raised the upright M16 grasp.
+- Per-seed records and per-state rates are in
+  `~/hackathon/synth_out/m2/A-14000-n8-0mm-0deg.{jsonl,csv}`.
+
+## M2 · Group B
+
+- Initial head-up transport hit the elbow limit above the M16 and M30
+  bores. Independent kinematics checks found reachable lateral approaches.
+- The expert grasps a lying bolt by the head with an inclined wrist.
+  For upright starts it lowers the bolt onto its head edge, lets it
+  settle onto its side, then regrasps. It corrects the live bolt axis
+  and centre before insertion.
+- A gradual close around the M16 head reduced excessive pad penetration.
+  Final benchmark from seed 16000: 68/72 simulator successes, 66 usable.
+  M16 lying/leaning/standing passed 6/8, 6/8, 8/8. Each M24 and M30
+  cell passed 8/8. One leaning success for each larger bolt failed QC.
+- Short episodes start with a lying part. The additional physical regrasp
+  can extend upright placements beyond the 15-second target.
+  Full results: `~/hackathon/synth_out/m2/B-16000-n8-0mm-0deg.csv`.
+
+## M2 · Group C
+
+- Flat nuts use a top-down pinch. Edge nuts use an inclined pinch across
+  the hex rim. The expert levels either face, aligns the nearest flat,
+  then corrects the centre before release.
+- All six combinations passed 8/8 on the seed panel from 14000.
+  The contact filter rejected one on-edge M24 success. Kept 47/48.
+  Full results: `~/hackathon/synth_out/m2/C-14000-n8-0mm-0deg.csv`.
+
+## M2 · Group D development
+
+- Chose six distinct size pairings. Each target size appears twice.
+  Both orders use an explicit ordered goal list and a different-size decoy.
+- The first full panel passed 252/360 trials; 225 passed all data filters.
+  On-edge nuts accounted for 88 failures. In one trace the wrist camera
+  contacted the fixture during the pick. Another trace placed the palm
+  below the nut during descent. The compound skill now accounts for
+  fixture clearance and the shared pocket skill selects the face that
+  keeps the palm above the part.
+- Seed 16000 ran both pose sources in the read-only v13 judged image,
+  with networking disabled. Both runs completed the two placements.
+  The contact filter rejected the zero-noise run and accepted the
+  3 mm / 3 degree run.

@@ -1,0 +1,49 @@
+{
+  "task_id": "nut_m30_to_hex_m30",
+  "kind": "tabletop",
+  "visibility": "public",
+  "instructions": [
+    "Place the nut in its matching hex pocket.",
+    "Put the nut in its matching hex pocket.",
+    "Set the nut in its matching hex pocket.",
+    "Pick up and place the nut in its matching hex pocket.",
+    "Move the nut in its matching hex pocket.",
+    "Transfer the nut in its matching hex pocket."
+  ],
+  "parts": [
+    {
+      "id": "nut",
+      "part": "nut_m30",
+      "spawn": {
+        "xy": [
+          0.72,
+          -0.22
+        ],
+        "jitter": [
+          0.05,
+          0.05
+        ],
+        "yaw_deg": 0,
+        "yaw_jitter_deg": 180,
+        "pose": {
+          "lying": 1,
+          "on_edge": 1
+        }
+      }
+    }
+  ],
+  "goals": [
+    {
+      "part": "nut",
+      "seat": "hex_m30"
+    }
+  ],
+  "clutter": [
+    {
+      "part": "washer_m12"
+    },
+    {
+      "part": "washer_m16"
+    }
+  ]
+}
