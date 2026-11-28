@@ -41,7 +41,8 @@ def main():
                 trials.append(row)
                 print(json.dumps(row), file=sys.stderr)
             count = sum(r["success"] for r in trials)
-            writer.writerow((args.skill, mm, deg, ",".join(map(str, args.seeds)),
+            seeds = ",".join(map(str, args.seeds))
+            writer.writerow((args.skill, mm, deg, seeds,
                              count, len(trials), count / len(trials),
                              sum(r["kept"] for r in trials)))
     finally:

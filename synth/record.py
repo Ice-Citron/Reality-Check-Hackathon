@@ -150,8 +150,9 @@ class Recorder:
             return
         with (self.side / "frames.jsonl").open("w") as out:
             for i, row in enumerate(self.labels):
-                row["phase_done"] = (i + 1 == len(self.labels) or
-                                     self.labels[i + 1]["phase"] != row["phase"])
+                last = i + 1 == len(self.labels)
+                row["phase_done"] = last or (
+                    self.labels[i + 1]["phase"] != row["phase"])
                 print(json.dumps(row, default=lambda a: a.tolist(),
                                  allow_nan=False), file=out)
         self.metadata.update(trial, terminal_joint_pos=self.final_joints)

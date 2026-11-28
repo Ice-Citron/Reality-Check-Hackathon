@@ -25,3 +25,25 @@
   2.4.6. Both environments use MuJoCo 4.0.1.
 - The M1 recorder streams policy frames to bounded H.264 encoder queues.
   Each completed seed has an atomic checkpoint outside the repository.
+
+## M1 · video review gate
+
+- Recorded 20/20 accepted episodes on consecutive seeds 10000–10019.
+  Total: 3,500 frames. Code revision in each sidecar: `aa30ce9`.
+- All 20 contain all eight phases. All 20 ended on simulator success.
+  Maximum joint increment was 0.04312 rad. Zero steps triggered a clamp.
+  Zero control-step samples had a checked part penetration above 1 mm.
+- Episode lengths were 6.75–13.55 s. Median was 7.875 s. Ten ended
+  before the suggested 8 s lower target. The recorder stops on success.
+- Shards took 38.79 s total, or 90.23 frames/s, on one simulator.
+  This excludes process startup, final dataset assembly and verification.
+- The public draw selected workshop 10 times, real_cell 5, office 3
+  and industrial_bay 2. M1 used the base public profile throughout.
+- The full feature dictionary matches the real dataset. Stock LeRobot
+  decoded 60 samples across all 20 episodes. All 60 streams have the
+  expected format and frame count. Every saved action passed its check.
+- Independent resets reproduced all 60 goal JPEGs. The worst first-frame
+  RGB mean absolute error after H.264 was 2.40 on the 0–255 scale.
+- Three 1920 × 360 previews show seeds 10000, 10001 and 10005.
+  Dataset, previews and machine-readable proof are under
+  `~/hackathon/synth_out/`. Next decision: Rucha's M1 video review.

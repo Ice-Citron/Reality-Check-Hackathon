@@ -73,7 +73,8 @@ def generate(first, count, commit):
     target = OUT / "slice"
     if target.exists():
         trials = json.loads((target / "trials.json").read_text())
-        if trials[0]["seed"] == first and sum(t["kept"] for t in trials) == count:
+        kept = sum(t["kept"] for t in trials)
+        if trials[0]["seed"] == first and kept == count:
             print(f"Slice already complete at {target}")
             return
         raise FileExistsError(f"A different slice exists at {target}")
@@ -89,7 +90,8 @@ def generate(first, count, commit):
             if trial["kept"]:
                 accepted.append((p, trial))
             elif len(trials) >= 2 and trials[-2]["reasons"] == trial["reasons"]:
-                raise RuntimeError(f"Two consecutive failures: {trial['reasons']}")
+                reasons = trial["reasons"]
+                raise RuntimeError(f"Two consecutive failures: {reasons}")
             seed += 1
     finally:
         env.close()
