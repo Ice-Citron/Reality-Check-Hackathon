@@ -209,6 +209,46 @@ def outcome_table(meta, payload, scores, rng, estimates):
     return lines
 
 
+def conditions(meta, rows):
+    import pyarrow.parquet as pq
+    from seed_table import TABLE, release_hash
+    lines = ["## Success by public seed condition", ""]
+    if not TABLE.exists():
+        return lines + ["Run `seed_table.py` to generate the public draws."]
+    table_meta = pq.read_schema(TABLE).metadata
+    pack = meta["pack"]
+    if (table_meta[b"published_from"].decode() != pack["published_from"]
+            or table_meta[b"release_sha256"].decode()
+            != release_hash(pack["release"])):
+        return lines + ["The seed table belongs to another pack version."]
+    columns = ["task", "seed", "room", "offset_bucket", "yaw_bucket",
+               "parts", "clutter_count"]
+    data = pq.read_table(TABLE, columns=columns, filters=[
+        ("task", "in", meta["tasks"]), ("seed", "in", meta["seeds"])])
+    by_key = {(r["task"], r["seed"]): r for r in data.to_pylist()}
+    groups = defaultdict(list)
+    for row in rows:
+        task = row["task"]
+        draw = by_key[task, row["seed"]]
+        labels = [(k, str(draw[k])) for k in
+                  ("room", "offset_bucket", "yaw_bucket", "clutter_count")]
+        labels += [("start " + p["name"], p["state"])
+                   for p in draw["parts"] if not p["clutter"]]
+        for factor, level in labels:
+            groups[task, factor, level].append(row["success"])
+    lines += ["Near means a radial fixture offset of at most 25 mm. Small "
+              "means an absolute yaw change of at most 7.5 degrees. Each "
+              "part uses its drawn pre-settle state.", "",
+              "| Task | Condition | Level | Success | Sample |",
+              "|---|---|---|---|---|"]
+    for (task, factor, level), group in sorted(groups.items()):
+        n, k = len(group), sum(group)
+        note = "too small to read" if n < 10 else ""
+        lines.append(f"| {task} | {factor} | {level} | {k}/{n} "
+                     f"({percent(k/n)}) | {note} |")
+    return lines
+
+
 def report(folder):
     meta = load_json(folder / "meta.json")
     dest = folder / "report.md"
@@ -258,7 +298,8 @@ def report(folder):
                       "recorded episodes. Score estimates are unavailable."]
         rows = payload["episodes"]
         lines += ["", *outcome_table(meta, payload, scores, rng, estimates),
-                  "", *failures(rows), "", *timing(folder, payload)]
+                  "", *conditions(meta, rows), "", *failures(rows),
+                  "", *timing(folder, payload)]
     with atomic_path(dest) as tmp:
         tmp.write_text("\n".join(lines) + "\n")
     return dest
