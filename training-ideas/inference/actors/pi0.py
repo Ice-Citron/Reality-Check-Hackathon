@@ -70,8 +70,7 @@ class Pi0Actor(BaseActor):
             cfg.n_action_steps = min(int(getattr(cfg, "n_action_steps", 50)), self.config.chunk_size)
 
         self.policy = PI0Policy.from_pretrained(source, config=cfg)
-        if self.device == "cuda":
-            self.policy = self.policy.to(device=self.device, dtype=resolve_torch_dtype(self.config.dtype))
+        self.policy = self.policy.to(device=self.device)
         self.policy.eval()
 
         self.preprocess, self.postprocess = make_pre_post_processors(
@@ -100,6 +99,16 @@ class Pi0Actor(BaseActor):
             total_clamped += clamped
         return ActorResult(actions=actions, raw_actions=rows, clamped_joints=total_clamped)
 
+    def _resolve_camera_keys(self) -> dict[str, str]:
+        """Map Reality Check views (wrist/left/right) onto the loaded policy's expected image keys."""
+        configured = dict(self.config.camera_keys)
+        expected = list((getattr(self.policy.config, "image_features", None) or {}).keys())
+        if not expected or any(k in expected for k in configured.values()):
+            return configured
+        # Fallback for base checkpoints (e.g. lerobot/pi0_base using base_0_rgb / *_wrist_0_rgb).
+        view_order = ["left", "wrist", "right"]
+        return {view: feat for view, feat in zip(view_order, expected)}
+
     def predict_chunk(self, obs: dict[str, Any], sub_instruction: str) -> ActorResult:
         import torch
 
@@ -112,7 +121,7 @@ class Pi0Actor(BaseActor):
             "observation.state": torch.tensor(state_vec, dtype=torch.float32),
             "task": sub_instruction,
         }
-        frame.update(_pil_to_chw_tensor(obs, self.config.camera_keys))
+        frame.update(_pil_to_chw_tensor(obs, self._resolve_camera_keys()))
         batch = self.preprocess(frame)
 
         with torch.inference_mode():

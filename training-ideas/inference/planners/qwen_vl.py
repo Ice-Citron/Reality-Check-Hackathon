@@ -87,7 +87,7 @@ class QwenVLPlanner(BasePlanner):
         )
         self.model = AutoModelForImageTextToText.from_pretrained(
             self.config.model_path,
-            torch_dtype=dtype,
+            dtype=dtype,
             attn_implementation=self.config.attn_implementation,
             local_files_only=offline,
         ).to(self.device)
