@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+*.mp4
+*.parquet
+MUJOCO_LOG.TXT

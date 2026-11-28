@@ -1,0 +1,5 @@
+mujoco==4.0.1
+numpy==2.2.6
+pillow==13.0.0
+scipy==1.18.1
+lerobot[dataset] @ https://github.com/huggingface/lerobot/archive/712d75a8ae62b1ddb9219992ad10c118241eb13a.tar.gz
