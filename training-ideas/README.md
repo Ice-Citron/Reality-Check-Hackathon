@@ -44,3 +44,23 @@ Edit `training-ideas/configs/pipeline.yaml` (or pass `--config` / `RC_PIPELINE_C
 - **Swap planner model:** change `planner.model_path` (e.g. `Qwen/Qwen2.5-VL-7B-Instruct`) or set `planner.type: noop`.
 - **Swap actor/chunking model:** change `actor.type` (`lerobot_pi0` | `lerobot_smolvla` | `mock`), `actor.model_path`, `actor.chunk_size` (`1..16`), or `actor.num_denoising_steps`.
 - **Offline judged run:** set `planner.model_path: /weights/qwen`, `actor.model_path: /weights/pi0`, `logging.enabled: false`.
+
+## Submission & Deployment Repos
+
+- **Public submission policy repo (code link):** [Sahanave/rc-qwen-pi0-policy](https://github.com/Sahanave/rc-qwen-pi0-policy) (`manifest.json` + `policy/dual_system.py` + `configs/` + `inference/` + `rc_sdk/` + `scripts/`, no weights)
+- **Public Hugging Face weights repo (model link):** [Sahana16/rc-qwen-pi0-weights](https://huggingface.co/Sahana16/rc-qwen-pi0-weights) (pinned commit `e9d54afe495874c7cf0288c34852bd211cf6becd`, subfolders `qwen/`, `pi0/`, `paligemma_tokenizer/`)
+
+### Rebuild & verify submission
+```sh
+# 1. Re-package weights to Hugging Face and run offline selftest on Modal
+modal run training-ideas/modal_app/package_weights_app.py \
+  --repo-id Sahana16/rc-qwen-pi0-weights
+
+# 2. Assemble the clean submission repo directory (ready to push to Sahanave/rc-qwen-pi0-policy)
+python3 training-ideas/scripts/build_submission_repo.py --out-dir /tmp/rc-qwen-pi0-policy
+
+# 3. Verify the exact public GitHub repo + public HF commit offline on Modal
+modal run training-ideas/modal_app/package_weights_app.py::verify_hf_revision_selftest \
+  --repo-id Sahana16/rc-qwen-pi0-weights \
+  --revision e9d54afe495874c7cf0288c34852bd211cf6becd
+```

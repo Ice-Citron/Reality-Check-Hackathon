@@ -103,6 +103,66 @@ def package_upload_and_selftest(
     return pkg_res
 
 
+@app.function(
+    gpu="A100-80GB",
+    timeout=1800,
+    volumes={"/vol": volume},
+)
+def verify_hf_revision_selftest(
+    repo_id: str = "Sahana16/rc-qwen-pi0-weights",
+    revision: str = "e9d54afe495874c7cf0288c34852bd211cf6becd",
+    policy_repo_url: str = "https://github.com/Sahanave/rc-qwen-pi0-policy.git",
+) -> dict[str, Any]:
+    """Clone the public policy repo, download the public HF snapshot unauthenticated, and run offline selftest.py."""
+    import shutil
+    from huggingface_hub import snapshot_download
+
+    snap_dir = Path("/tmp/hf_snapshot")
+    if snap_dir.exists():
+        shutil.rmtree(snap_dir)
+    snapshot_download(
+        repo_id=repo_id,
+        revision=revision,
+        local_dir=str(snap_dir),
+        token=False,
+    )
+
+    sub_dir = Path("/tmp/rc_submission")
+    if sub_dir.exists():
+        shutil.rmtree(sub_dir)
+    subprocess.run(
+        ["git", "clone", "--depth", "1", policy_repo_url, str(sub_dir)],
+        check=True,
+    )
+
+    env = dict(os.environ)
+    env["HF_HUB_OFFLINE"] = "1"
+    env["TRANSFORMERS_OFFLINE"] = "1"
+    env.pop("HF_TOKEN", None)
+    env.pop("HUGGING_FACE_HUB_TOKEN", None)
+    env["PYTHONPATH"] = f"{sub_dir}:{sub_dir / 'rc_sdk'}"
+    proc = subprocess.run(
+        [sys.executable, str(sub_dir / "scripts" / "selftest.py"), "--weights", str(snap_dir)],
+        cwd=str(sub_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    print(proc.stdout)
+    if proc.stderr:
+        print(proc.stderr, file=sys.stderr)
+    if proc.returncode != 0:
+        raise RuntimeError(f"selftest.py failed with returncode={proc.returncode}")
+    return {
+        "policy_repo_url": policy_repo_url,
+        "repo_id": repo_id,
+        "revision": revision,
+        "selftest_returncode": proc.returncode,
+        "selftest_stdout": proc.stdout,
+    }
+
+
 @app.local_entrypoint()
 def main(
     repo_id: str = "Sahana16/rc-qwen-pi0-weights",
