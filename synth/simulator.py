@@ -88,9 +88,8 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
     check_seed(seed)
     obs = env.reset(seed, {"profile": "public"})
     poses = TruePoses(env)
-    source = NoisyPoses(poses, seed, position_mm, rotation_deg)
-    if not (position_mm or rotation_deg):
-        source = poses
+    source = (NoisyPoses(poses, seed, position_mm, rotation_deg)
+              if position_mm or rotation_deg else poses)
     arm = ArmController(env.model, HOME_Q, cell.BASE_Z)
     speed = np.random.default_rng([seed, 51]).uniform(0.8, 1.0)
     if sink:

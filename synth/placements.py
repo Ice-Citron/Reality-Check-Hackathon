@@ -114,8 +114,25 @@ def grasp_pose(p, body, seat=None, retry=False):
     return Pose(body.pos + UP * depth, rot)
 
 
-def tray(g, poses, body, held, grasp, lift):
-    target = poses.seat(g.name, g.seat)
+def observe_at_rest(poses, goal, hold, *, include_seat=False):
+    """Average observations across distinct control frames at a fixed waypoint."""
+    parts, seats = [], []
+    for i in range(12):
+        if i:
+            yield hold
+        parts.append(poses.part(goal.name))
+        if include_seat:
+            seats.append(poses.seat(goal.name, goal.seat))
+
+    def average(samples):
+        pos = np.mean([sample.pos for sample in samples], axis=0)
+        rotations = Rotation.from_matrix([sample.rot for sample in samples])
+        return Pose(pos, rotations.mean().as_matrix())
+
+    return average(parts), average(seats) if include_seat else None
+
+
+def tray(g, poses, body, held, grasp, lift, target):
     rot = top_down(target.rot[:, 0], grasp.rot[:, 0])
     height = target.pos[2]
     if g.part in BOLTS and abs(body.rot[2, 0]) > 0.5:
@@ -154,8 +171,7 @@ def axis_correction(axis, target):
     return Rotation.from_rotvec(cross * angle / size).as_matrix()
 
 
-def bore(g, poses, body, held, grasp, lift):
-    target = poses.seat(g.name, g.seat)
+def bore(g, poses, body, held, grasp, lift, target):
     length, _, _ = BOLTS[g.part]
     local_axis = grasp.rot.T @ held.rot[:, 0]
     local_hint = UP if abs(local_axis[2]) < 0.9 else -LEFT
@@ -170,14 +186,17 @@ def bore(g, poses, body, held, grasp, lift):
     midpoint = (lift + pos) * 0.5 + UP * 0.085
     yield "transport", Pose(midpoint, mid_rot), 0., 5
     yield "transport", Pose(pos, rot), 0., 10
+    previous_phase = "transport"
     for phase, height, wait in (("align", length + 0.012, 9),
                                 ("align", length + 0.007, 7),
                                 ("place_or_insert", 0.024, 12)):
-        live = poses.part(g.name)
+        hold = (previous_phase, Pose(pos, rot), 0., 0)
+        live, _ = yield from observe_at_rest(poses, g, hold)
         corr = axis_correction(live.rot[:, 0], UP)
         pos = target.pos + UP * height + corr @ (pos - live.pos)
         rot = corr @ rot
         yield phase, Pose(pos, rot), 0., wait
+        previous_phase = phase
     yield "release", Pose(pos, rot), 1., 5
     yield "retreat", Pose(pos + UP * 0.14, rot), 1., 14
 
@@ -193,22 +212,32 @@ def pocket_rotation(live, target, normal):
     return Rotation.from_rotvec(UP * turn).as_matrix() @ level
 
 
-def pocket(g, poses, body, held, grasp, lift):
-    target = poses.seat(g.name, g.seat)
+def pocket(g, poses, body, held, grasp, lift, target):
     # Either face scores. Keep the palm above the nut during the release.
     normal = -UP if grasp.rot[:, 2] @ held.rot[:, 2] > 0 else UP
     align = pocket_rotation(held, target, normal)
+    if abs(body.rot[2, 2]) < 0.5:
+        # All six hex orientations seat. Keep the wrist farther from the
+        # robot base than the nut so the elbow can reach the pocket.
+        tool = align @ grasp.rot[:, 2]
+        inward = np.arctan2(-target.pos[1], -target.pos[0])
+        turn = inward - np.arctan2(tool[1], tool[0])
+        yaw = np.round(turn / (np.pi / 3)) * (np.pi / 3)
+        align = Rotation.from_rotvec(UP * yaw).as_matrix() @ align
     rot = align @ grasp.rot
     pos = target.pos + UP * 0.115 + align @ (lift - held.pos)
     yield "transport", Pose(pos, rot), 0., 9
+    previous_phase = "transport"
     for phase, height, settle in (("align", 0.038, 8),
                                   ("align", 0.022, 7),
                                   ("place_or_insert", 0.013, 10)):
-        live = poses.part(g.name)
+        hold = (previous_phase, Pose(pos, rot), 0., 0)
+        live, _ = yield from observe_at_rest(poses, g, hold)
         align = pocket_rotation(live, target, normal)
         pos = target.pos + UP * height + align @ (pos - live.pos)
         rot = align @ rot
         yield phase, Pose(pos, rot), 0., settle
+        previous_phase = phase
     yield "release", Pose(pos, rot), 1., 5
     yield "retreat", Pose(pos + UP * 0.15, rot), 1., 12
 
@@ -239,6 +268,12 @@ def placement(poses, goal, staged=False, crowded=False, retry=False):
     body = poses.part(goal.name)
     seat = poses.seat(goal.name, goal.seat) if crowded else None
     grasp = grasp_pose(goal, body, seat, retry)
+    hover = Pose(grasp.pos + UP * 0.18, grasp.rot)
+    yield Waypoint("approach", hover, 1., 6, goal.name, goal.part, goal.seat)
+    hold = Waypoint("approach", hover, 1., 0, goal.name, goal.part, goal.seat)
+    body, target = yield from observe_at_rest(poses, goal, hold,
+                                             include_seat=True)
+    grasp = grasp_pose(goal, body, target if crowded else None, retry)
     lift = grasp.pos + UP * 0.18
     grip = 0.
     if goal.part == "bolt_m16x50":
@@ -259,7 +294,6 @@ def placement(poses, goal, staged=False, crowded=False, retry=False):
         return Waypoint(phase, pose, grip if opening == 0 else opening, steps,
                         goal.name, goal.part, goal.seat, regrasp)
 
-    yield wp("approach", Pose(lift, grasp.rot), 1., 6)
     if goal.seat.startswith("bore_") and abs(body.rot[2, 0]) < 0.5:
         pre = grasp.pos - 0.065 * grasp.rot[:, 2]
         yield wp("approach", Pose(pre, grasp.rot), 1., 5)
@@ -268,7 +302,8 @@ def placement(poses, goal, staged=False, crowded=False, retry=False):
         yield wp("grasp", grasp, grip + 0.04, 6)
     yield wp("grasp", grasp, 0., 12)
     yield wp("lift", Pose(lift, grasp.rot), 0., 8)
-    held = poses.part(goal.name)
+    hold = wp("lift", Pose(lift, grasp.rot), 0., 0)
+    held, _ = yield from observe_at_rest(poses, goal, hold)
     if held.pos[2] - body.pos[2] < 0.075:
         if crowded and not retry:
             yield wp("retreat", Pose(lift, grasp.rot), 1., 6, regrasp=True)
@@ -284,7 +319,7 @@ def placement(poses, goal, staged=False, crowded=False, retry=False):
         return
     finish = {"tray": tray, "bore": bore, "hex": pocket}[
         goal.seat.split("_")[0]]
-    for stage in finish(goal, poses, body, held, grasp, lift):
+    for stage in finish(goal, poses, body, held, grasp, lift, target):
         yield wp(*stage)
 
 

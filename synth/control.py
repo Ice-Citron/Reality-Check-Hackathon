@@ -88,12 +88,14 @@ class ArmController:
 
     def joint_steps(self, dest, speed, settle_steps):
         delta = dest - self.q
-        # Cubic ease-in/out has a peak derivative of 1.5.
-        n = max(1, int(np.ceil(1.5 * max(abs(delta)) / (0.044 * speed))))
+        travel_steps = int(np.ceil(max(abs(delta)) / (0.044 * speed)))
+        ramp = min(9, max(1, (travel_steps + 1) // 2))
+        n = max(1, travel_steps + ramp - 1)
+        ticks = np.arange(1, n + 1)
+        weights = np.minimum(ramp, np.minimum(ticks, n + 1 - ticks))
         start = self.q.copy()
-        for i in range(1, n + 1):
-            t = i / n
-            target = start + (t * t * (3 - 2 * t)) * delta
+        for progress in weights.cumsum() / weights.sum():
+            target = start + progress * delta
             step = target - self.q
             self.q = target
             yield step

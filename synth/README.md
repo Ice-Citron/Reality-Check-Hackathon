@@ -56,10 +56,10 @@ and settle steps. The skill queries the held bolt again after lift.
   The origin is the UR base mounting plane.
 - `synth.simulator.TruePoses` adapts the public engine. A camera estimator
   can implement both methods and import the skill without the public pack.
-- `synth.poses.NoisyPoses` wraps either source. It draws a separate,
-  fixed translation and rotation bias per queried object and goal.
-  Position error is the vector length in millimetres. Angular error is
-  the rotation angle in degrees. Random directions repeat with the seed.
+- `synth.poses.NoisyPoses` draws fresh errors on every part and seat
+  request, including repeated requests for the same object. Position
+  error is the displacement length in millimetres. Rotation error is
+  the angle in degrees. The random directions repeat with the seed.
 
 Run the paired benchmark and save its aggregate CSV and per-seed records:
 
@@ -67,13 +67,36 @@ Run the paired benchmark and save its aggregate CSV and per-seed records:
 out="$HOME/hackathon/synth_out/checks"
 mkdir -p "$out"
 synth/.venv/bin/python -m synth.evaluate --skill m30_tray_lying \
-  --seeds 10000-10019 --noise 0 0 --noise 5 5 \
+  --seeds 10000-10019 \
   > "$out/noise.csv" 2> "$out/noise-trials.jsonl"
 ```
 
 Each CSV row gives successes, attempts, the simulator success rate and the
-count that also passes all data filters. Use `--noise` more than once
-for a curve. The seed list accepts comma-separated values and closed ranges.
+count that also passes all data filters. The default levels are true poses,
+2 mm, 5 mm and 10 mm. Each noisy level uses 10 degrees of rotation error.
+Repeat `--noise MM DEG` to supply other levels. The seed list accepts
+comma-separated values and closed ranges.
+
+For M2, establish one true-pose success per skill. Tune on the 5 mm /
+10 degree condition. Use a separate seed panel to measure all four levels.
+A skill needs at least 80% simulator success at 5 mm to pass M2.
+For M5, the recorder runs the finished skill with true poses.
+
+The skill holds the arm still while it measures part or seat poses for
+fine alignment. Each sample uses a separate control frame. The same
+controller accepts true poses, noisy poses, or camera estimates.
+
+Run the full report on a fresh seed panel. The report uses the same
+seeds for every noise level and balances goal order and start state.
+
+```sh
+synth/.venv/bin/python -m synth.m2_report --first-seed 47000 \
+  --output "$HOME/hackathon/synth_out/m2/noisy/panel-47000"
+```
+
+`by-skill.csv` gives the numerator, denominator and 5 mm gate.
+`by-start-and-order.csv` splits the results by start state and goal order.
+`trials.jsonl` retains each simulator result.
 
 ## Test a group by start state
 

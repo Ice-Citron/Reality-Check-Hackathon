@@ -24,7 +24,7 @@ class PoseSource(Protocol):
 
 
 class NoisyPoses:
-    """Apply fixed episode biases with random directions in the base frame."""
+    """Draw a fresh translation and rotation error for each pose request."""
 
     def __init__(self, source, seed, position_mm, rotation_deg):
         levels = np.array([position_mm, rotation_deg], dtype=float)
@@ -34,19 +34,16 @@ class NoisyPoses:
         self.rng = np.random.default_rng([seed, 0x504F5345])
         self.metres = position_mm / 1000
         self.radians = np.deg2rad(rotation_deg)
-        self.bias = {}
 
-    def _perturb(self, key, pose):
-        if key not in self.bias:
-            vec = self.rng.normal(size=(2, 3))
-            vec /= np.linalg.norm(vec, axis=1, keepdims=True)
-            rotation = Rotation.from_rotvec(self.radians * vec[1])
-            self.bias[key] = self.metres * vec[0], rotation.as_matrix()
-        offset, rotation = self.bias[key]
-        return Pose(pose.pos + offset, rotation @ pose.rot)
+    def _perturb(self, pose):
+        directions = self.rng.normal(size=(2, 3))
+        directions /= np.linalg.norm(directions, axis=1, keepdims=True)
+        offset = self.metres * directions[0]
+        rotation = Rotation.from_rotvec(self.radians * directions[1])
+        return Pose(pose.pos + offset, rotation.as_matrix() @ pose.rot)
 
     def part(self, name):
-        return self._perturb(("part", name), self.source.part(name))
+        return self._perturb(self.source.part(name))
 
     def seat(self, part, seat):
-        return self._perturb(("seat", part, seat), self.source.seat(part, seat))
+        return self._perturb(self.source.seat(part, seat))

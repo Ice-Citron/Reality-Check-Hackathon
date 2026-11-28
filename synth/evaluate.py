@@ -8,6 +8,9 @@ import sys
 from .simulator import SKILLS, check_seed, environment, rollout
 
 
+M2_NOISE_LEVELS = ((0., 0.), (2., 10.), (5., 10.), (10., 10.))
+
+
 def seed_list(value):
     seeds = []
     for token in value.split(","):
@@ -26,7 +29,8 @@ def main():
     parser.add_argument("--skill", choices=SKILLS, required=True)
     parser.add_argument("--seeds", required=True, type=seed_list)
     parser.add_argument("--noise", nargs=2, action="append", type=float,
-                        metavar=("MM", "DEG"))
+                        metavar=("MM", "DEG"),
+                        help="Repeat to override the four M2 report levels.")
     parser.add_argument("--trace", action="store_true")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout)
@@ -34,7 +38,7 @@ def main():
                      "successes", "attempts", "success_rate", "kept"))
     env = environment(args.skill)
     try:
-        for mm, deg in args.noise or [(0., 0.)]:
+        for mm, deg in args.noise or M2_NOISE_LEVELS:
             trials = []
             for seed in args.seeds:
                 row = rollout(env, args.skill, seed, mm, deg, trace=args.trace)

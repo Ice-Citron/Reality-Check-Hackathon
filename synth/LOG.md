@@ -140,3 +140,18 @@
   feature schema, 431 actions and labels, and three camera streams.
 - Together the saved datasets contain 21 episodes and 3,931 aligned
   frames. The four stitched review clips show existing episodes.
+
+## Revised M2 qualification and Task 1 collection
+
+- Each of the 21 M2 skills has at least one logged true-pose success.
+  Future M2 controller development uses 5 mm translation and 10 degrees
+  rotation error. The raw source draws fresh directions on every request.
+  The previous fixed-bias tests do not qualify a skill under this rule.
+- The four report conditions use true poses, 2 mm, 5 mm and 10 mm.
+  The three noisy conditions use 10 degrees. The threshold is 80%
+  simulator success at 5 mm. M5 demonstration collection uses true poses.
+- The separate public Task 1 collection used revision `5108c92` and
+  true poses. All 200 fresh trials passed the simulator and data filters.
+  The accepted set contains 100 flat washers, 50 lying bolts, 25
+  leaning bolts and 25 standing bolts. The four previews use these
+  same episodes. The original M1 slice has separate seeds.
