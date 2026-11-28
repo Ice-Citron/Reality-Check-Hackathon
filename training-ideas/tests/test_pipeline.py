@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from inference.config import ActorConfig, LoggingConfig, PipelineConfig, PlannerConfig, load_config
-from inference.interfaces import HOME_Q, JOINT_TARGET_LIMITS, MAX_JOINT_DELTA, TargetTracker
+from inference.interfaces import HOME_Q, JOINT_TARGET_LIMITS, MAX_JOINT_DELTA, PlanResult, TargetTracker
 from inference.pipeline import DualSystemPolicy
 from inference.planners.qwen_vl import parse_planner_json
 from inference.validation import InputValidationError, validate_observation
@@ -136,6 +136,37 @@ def test_dual_system_policy_chunking_replan_and_telemetry(tmp_path: Path) -> Non
         assert "memory_mb" in rec and "combined_cpu_plus_gpu_peak" in rec["memory_mb"]
         assert rec["inputs"]["image_refs"]
         assert rec["inputs"]["obs_spec"]["schema_version"] == 3
+
+
+@pytest.mark.parametrize(
+    ("status", "change_gripper", "next_plan_chunk"),
+    [("done", False, 8), ("retry", False, 8), ("in_progress", True, 8), ("in_progress", False, 12)],
+)
+def test_replan_cooldown_applies_to_all_triggers(
+    monkeypatch: pytest.MonkeyPatch, status: str, change_gripper: bool, next_plan_chunk: int
+) -> None:
+    cfg = PipelineConfig(
+        planner=PlannerConfig(type="noop", min_replan_interval_chunks=8, replan_every_chunks=12),
+        actor=ActorConfig(type="mock"),
+        logging=LoggingConfig(enabled=False, sync_cuda_for_timing=False),
+    )
+    policy = DualSystemPolicy(config=cfg)
+    calls: list[tuple[str, int]] = []
+
+    def plan(obs: dict[str, Any], previous: PlanResult | None) -> PlanResult:
+        calls.append((obs["episode_id"], obs["step"]))
+        return PlanResult(actor_instruction=obs["instruction"], current_step_status=status)
+
+    monkeypatch.setattr(policy.planner, "plan", plan)
+    policy.load()
+    for chunk in range(next_plan_chunk + 1):
+        gripper = float(chunk % 2 == 0) if chunk < 8 else float(change_gripper)
+        obs = _sample_obs(step=chunk * 16, gripper=gripper)
+        assert policy.act(obs)["chunk_len"] == 16
+
+    assert calls == [("test-ep", 0), ("test-ep", next_plan_chunk * 16)]
+    policy.act(_sample_obs(episode_id="next-ep"))
+    assert calls[-1] == ("next-ep", 0)
 
 
 def test_observation_validation_catches_bad_schema_views_and_types() -> None:
