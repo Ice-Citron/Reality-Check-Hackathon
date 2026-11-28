@@ -27,21 +27,56 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
 export HF_HOME="$HOME/hackathon/synth_out/.cache/huggingface"
 export TMPDIR="$HOME/hackathon/synth_out/.cache/tmp"
 mkdir -p "$TMPDIR"
-synth/.venv/bin/python -m synth.generate
+synth/.venv/bin/python -m synth.generate --skill bolt_to_tray \
+  --first-seed 29102 --count 12
 ```
 
-The default uses seeds from 10000 until it accepts 20 episodes.
-Each seed gets a checkpoint. An interrupted run reuses complete checkpoints
-for that generator revision. The final dataset appears at
-`~/hackathon/synth_out/slice` after all shards pass the simulator checks.
+The generator defaults to M4 and uses ground-truth poses. Each attempted
+seed gets a checkpoint. A complete dataset appears under
+`~/hackathon/synth_out/m4/<skill>/<first-seed>-n<count>/`.
 
-Use `--skill` to record a kit task. For example:
+## M4 randomisation
+
+Each seed selects a tier, a hover offset and a possible recovery move.
+The engine draws the task, start state, clutter, room and visual values.
+About 30% of seeds use the wider tier. About 15% of all seeds use the
+nominal fixture in the real cell. The latter draw selects among existing
+real-cell seeds so that the four rooms retain their uniform distribution.
+
+| Factor | Public tier | Wide tier |
+| --- | --- | --- |
+| Fixture XY / yaw | ±4 cm / ±15° | ±6 cm / ±25° |
+| Tripod translation / rotation | ±1.5 cm / ±1.5° | ±3 cm / ±3° |
+| Clutter count | Up to 2 | Up to 3 from the task pool |
+| Light intensity / ambient | Engine public profile | 0.7–1.3 / 0.8–1.2 |
+| Colour temperature / tints | Engine public profile | 4000–7500 K / double tint ranges |
+| Part / pad / table friction | Nominal | Independent factors in 0.7–1.3 |
+| Part mass and inertia | Nominal | One common factor in 0.7–1.5 |
+| Expert speed | 0.8–1.0 | 0.6–1.0 |
+| Elevated approach offset | ±2 mm in X and Y | Same XY, ±20 mm in Z |
+
+Physics changes take effect after reset and last one rollout. Every part
+shares the drawn mass factor and the drawn part friction factor.
+Grasp and insertion targets use the skill's measured poses.
+On about 10% of seeds the open gripper moves 8–15 mm sideways at the
+first hover. It then returns to the planned hover before descent.
+
+Each episode sidecar records the draw, realised scene and physics factors.
+`recovery_requested` records the seed choice. `recovery` records an
+executed offset. `recovery_corrected` records completion of the return
+command sequence. Per-frame `recovery_step` marks the offset and correction.
+These labels are independent of the existing skill regrasp flag.
+
+Replay the example dataset and check its action, frame and camera labels:
 
 ```sh
-synth/.venv/bin/python -m synth.generate --skill nut_m30_to_hex_m30 --count 8
+synth/.venv/bin/python -m synth.verify \
+  --dataset "$HOME/hackathon/synth_out/m4/bolt_to_tray/29102-n12"
 ```
 
-Each kit dataset goes under `~/hackathon/synth_out/skills/<skill>/`.
+The public-only benchmark retains its original motion and simulator profile.
+Use `--mode public-only` with the recorder for historical M1/M2 collections.
+That mode uses the original `slice/` and `skills/<skill>/` output paths.
 
 ## Use the skill with another pose source
 

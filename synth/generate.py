@@ -31,7 +31,7 @@ def provenance():
         cwd=REPO, text=True).strip()
 
 
-def record_seed(env, work, seed, index, commit):
+def record_seed(env, work, seed, index, commit, mode="public-only"):
     dest = work / f"seed-{seed}"
     if not dest.exists():
         with tempfile.TemporaryDirectory(dir=work) as tmp:
@@ -41,7 +41,7 @@ def record_seed(env, work, seed, index, commit):
             skill = env.task_def.task_id
             recorder = Recorder(stage, index, commit, skill)
             trial = rollout(env, skill, seed, position_mm=0., rotation_deg=0.,
-                            sink=recorder)
+                            sink=recorder, mode=mode)
             recorder.finish(trial)
             trial["wall_seconds"] = time.monotonic() - start
             trial["episode_index"] = index
@@ -72,8 +72,10 @@ def assemble(accepted, trials, target):
         stage.rename(target)
 
 
-def generate(first, count, commit, skill=SKILL):
+def generate(first, count, commit, skill=SKILL, mode="m4"):
     target = OUT / "slice" if skill == SKILL else OUT / "skills" / skill
+    if mode == "m4":
+        target = OUT / "m4" / skill / f"{first}-n{count}"
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         trials = json.loads((target / "trials.json").read_text())
@@ -82,14 +84,15 @@ def generate(first, count, commit, skill=SKILL):
             print(f"Slice already complete at {target}")
             return
         raise FileExistsError(f"A different slice exists at {target}")
-    work = OUT / "checkpoints" / f"{skill}-{first}-{commit[:12]}"
+    prefix = "m4-" if mode == "m4" else ""
+    work = OUT / "checkpoints" / f"{prefix}{skill}-{first}-{commit[:12]}"
     work.mkdir(parents=True, exist_ok=True)
     accepted, trials = [], []
     env = environment(skill, render=True)
     try:
         seed = first
         while len(accepted) < count:
-            p, trial = record_seed(env, work, seed, len(accepted), commit)
+            p, trial = record_seed(env, work, seed, len(accepted), commit, mode)
             trials.append(trial)
             if trial["kept"]:
                 accepted.append((p, trial))
@@ -107,6 +110,7 @@ def main():
     parser.add_argument("--skill", choices=SKILLS, default=SKILL)
     parser.add_argument("--first-seed", type=int, default=10000)
     parser.add_argument("--count", type=int, default=20)
+    parser.add_argument("--mode", choices=("m4", "public-only"), default="m4")
     args = parser.parse_args()
     check_seed(args.first_seed)
     if args.count < 1:
@@ -114,7 +118,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with (OUT / ".generate.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        generate(args.first_seed, args.count, provenance(), args.skill)
+        generate(args.first_seed, args.count, provenance(), args.skill,
+                 args.mode)
 
 
 if __name__ == "__main__":

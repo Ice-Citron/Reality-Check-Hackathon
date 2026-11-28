@@ -180,3 +180,19 @@
   inside the read-only v13 judged image with Docker networking disabled.
   A separate true-pose recorder check saved the M24 nut at seed 55000.
   Stock LeRobot and the verifier checked its 207 actions and three cameras.
+
+## M4 · seeded demonstration randomisation
+
+- The production recorder defaults to M4. Benchmark calls keep their
+  public-only settings. Each mode has separate data and checkpoint paths.
+- The room draw stays uniform. The nominal-fixture group selects 60% of
+  the existing real-cell draws, about 15% of all seeds.
+- Wider physics applies after reset in memory. The rollout restores the
+  original masses, inertias and friction coefficients even on exceptions.
+- The controller perturbs only the high approach. A recovery seed adds
+  one lateral excursion and correction before the first grasp. Each
+  executed frame carries its recovery phase and actual commanded target.
+- Of 10,000 seed draws (20000–29999), 2,993 selected the wide tier,
+  1,471 selected the nominal real cell and 992 selected recovery.
+- Regression tests passed for seeded proportions, physics rollback after
+  interruption and identical recovery rollouts across task-variant swaps.

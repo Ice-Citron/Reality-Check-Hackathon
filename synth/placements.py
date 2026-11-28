@@ -28,6 +28,7 @@ class Waypoint:
     part: str = "bolt_m30x100"
     seat: str = "tray"
     regrasp: bool = False
+    recovery_step: str | None = None
 
 
 UP = np.array([0., 0., 1.])

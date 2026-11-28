@@ -12,6 +12,7 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 
 from .simulator import TruePoses, cell
+from .randomisation import PUBLIC, WIDE
 from .vocabulary import PART, SEAT, sub_instruction
 from rc_engine.schema import encode_policy_images
 from rc_engine.tasks import variation
@@ -57,9 +58,8 @@ def pose_values(pose):
     return np.r_[pose.pos, quat]
 
 
-def lighting(seed):
-    # Replay the public draw because Episode combines intensity and kelvin.
-    profile = variation.PUBLIC
+def lighting(seed, profile):
+    # Episode stores the product of intensity and the Kelvin RGB vector.
     rng = variation.stream(seed, "visual")
     az = variation.NOMINAL_LIGHT_AZIMUTH
     az += rng.uniform(-profile.light_azimuth_deg, profile.light_azimuth_deg)
@@ -104,22 +104,15 @@ class Recorder:
         for name, jpeg in env.spec.episode_goal.jpeg(90).items():
             (self.side / f"goal_{name}.jpg").write_bytes(b64decode(jpeg))
         realised = asdict(env.episode)
-        realised["light"] = lighting(seed)
-        np.testing.assert_allclose(
-            realised["light"]["intensity"]
-            * variation.kelvin_rgb(realised["light"]["kelvin"]),
-            env.episode.light_scale)
         self.metadata = dict(
             episode_index=self.index, task_id=env.task.task_id,
             instruction=self.task, seed=seed, start_state=(
                 env.start_states[goals[0].part] if len(goals) == 1
                 else dict(env.start_states)),
-            variation=realised, tier="public", recovery=False,
+            variation=realised,
             part_ids={k: env._parts[k].part.part_id for k in self.parts},
             initial_poses={k: pose_values(self.true.part(k))
                            for k in self.parts},
-            physics_multipliers=dict(part_mass=1, part_friction=1,
-                                     pad_friction=1, table_friction=1),
             speed_scale=speed, expert_version=(
                 "m30-tray-v1" if env.task.task_id == "m30_tray_lying"
                 else "kit-v3"),
@@ -142,7 +135,7 @@ class Recorder:
             phase=wp.phase, sub_instruction=sub_instruction(
                 "grasp" if wp.regrasp else wp.phase, wp.part, wp.seat,
                 self.phrases.get(wp.name)),
-            regrasp=wp.regrasp,
+            regrasp=wp.regrasp, recovery_step=wp.recovery_step,
             target_part=PART[wp.part], target_seat=SEAT[wp.seat],
             ee_pose_base=np.r_[obs.ee_pos, obs.ee_quat],
             true_part_poses={k: pose_values(self.true.part(k))
@@ -174,6 +167,13 @@ class Recorder:
                 print(json.dumps(row, default=lambda a: a.tolist(),
                                  allow_nan=False), file=out)
         noisy = trial["position_mm"] or trial["rotation_deg"]
+        profile = WIDE if trial["tier"] == "wide" else PUBLIC
+        realised = self.metadata["variation"]
+        light = lighting(trial["seed"], profile)
+        realised["light"] = light
+        np.testing.assert_allclose(
+            light["intensity"] * variation.kelvin_rgb(light["kelvin"]),
+            realised["light_scale"])
         self.metadata.update(trial, terminal_joint_pos=self.final_joints,
                              expert_pose_source="NoisyPoses" if noisy
                              else "TruePoses")

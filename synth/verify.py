@@ -15,7 +15,7 @@ import pyarrow.parquet as pq
 
 from .generate import OUT, SKILL
 from .record import VIEWS, write_json
-from .simulator import environment
+from .simulator import EpisodeDraw, environment, episode
 from rc_engine.schema import encode_policy_images
 
 
@@ -40,6 +40,8 @@ def check_frames(ds, ep, frames, labels):
             ep["episode_index"], i)
         end = i == n - 1 or label["phase"] != labels[i + 1]["phase"]
         assert label["phase_done"] == end
+    if ep.get("randomisation_mode") == "m4":
+        check_recovery(ep, labels)
     for i in (0, n // 2, n - 1):
         sample = ds[start + i]
         assert sample["frame_index"].item() == i
@@ -49,6 +51,23 @@ def check_frames(ds, ep, frames, labels):
         for view in VIEWS:
             assert sample[f"observation.images.{view}"].shape == (3, 360, 640)
     return start
+
+
+def check_recovery(ep, labels):
+    offset = [i for i, r in enumerate(labels) if r["recovery_step"] == "offset"]
+    corrected = [i for i, r in enumerate(labels)
+                 if r["recovery_step"] == "correction"]
+    assert bool(offset) == ep["recovery"] == ep["recovery_requested"]
+    assert bool(corrected) == ep["recovery_corrected"] == bool(offset)
+    if offset:
+        assert offset[0] > 0 and offset[-1] + 1 == corrected[0]
+        assert offset == list(range(offset[0], offset[-1] + 1))
+        assert corrected == list(range(corrected[0], corrected[-1] + 1))
+        hover = np.array(labels[offset[0] - 1]["gripper_target_base"])
+        for i in offset + corrected:
+            assert labels[i]["phase"] == "approach"
+            target = hover + (ep["recovery_offset_m"] if i in offset else 0)
+            np.testing.assert_allclose(labels[i]["gripper_target_base"], target)
 
 
 def video_paths(ds, root, i):
@@ -84,9 +103,17 @@ def preview(paths, dest, n):
 
 
 def check_reset(env, ds, start, ep, side):
-    raw = env.reset(ep["seed"], {"profile": "public"})
-    goals = env.spec.episode_goal.jpeg(90)
-    encoded = encode_policy_images(raw.images, 90)
+    mode = ep.get("randomisation_mode", "public-only")
+    draw = EpisodeDraw.from_seed(ep["seed"], mode)
+    with episode(env, ep["seed"], draw) as raw:
+        goals = env.spec.episode_goal.jpeg(90)
+        encoded = encode_policy_images(raw.images, 90)
+        if mode == "m4":
+            assert ep["room"] == env.episode.room
+            assert ep["clutter_count"] == len(env.active_clutter)
+            for key, expected in draw.metadata().items():
+                assert ep[key] == json.loads(json.dumps(expected)), key
+            assert ep["variation"]["fixture"] == vars(env.fixture_pose)
     sample = ds[start]
     errors = []
     for view in VIEWS:
@@ -105,8 +132,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path,
                         default=OUT / "checks" / "real-v3.0-info.json")
+    parser.add_argument("--dataset", type=Path, default=OUT / "slice")
     args = parser.parse_args()
-    root = OUT / "slice"
+    root = args.dataset
+    original = root == OUT / "slice"
     info = json.loads((root / "meta/info.json").read_text())
     real = json.loads(args.reference.read_text())
     for key in ("features", "robot_type", "fps", "codebase_version"):
@@ -118,12 +147,15 @@ def main():
     assert len(seeds) == len(set(seeds)) and min(seeds) >= 10000
     kept = [t for t in trials if t["kept"]]
     assert len(kept) == info["total_episodes"]
-    reviews = OUT / "previews"
-    reviews.mkdir(exist_ok=True)
+    checks = OUT / "checks"
+    if not original:
+        checks = checks / root.parent.name / root.name
+    reviews = OUT / "previews" if original else checks / "previews"
+    reviews.mkdir(parents=True, exist_ok=True)
     rooms = set()
     samples = []
     errors = []
-    env = environment(SKILL, render=True)
+    env = environment(kept[0].get("skill", SKILL), render=True)
     try:
         for i, trial in enumerate(kept):
             side = root / "sidecars" / f"{i:04d}"
@@ -165,7 +197,7 @@ def main():
                  shard_wall_seconds=seconds, frames_per_shard_second=(
                      sum(t["steps"] for t in trials) / seconds),
                  previews=samples)
-    write_json(OUT / "checks" / "slice-proof.json", proof)
+    write_json(checks / "slice-proof.json", proof)
     print(json.dumps(proof, indent=2))
 
 

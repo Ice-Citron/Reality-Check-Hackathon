@@ -22,6 +22,7 @@ from rc_engine import cell
 from rc_engine.embodiment import HOME_Q
 from rc_engine.schema import JointDelta
 from rc_engine.tasks.tabletop import TableTask, TabletopEnv
+from .randomisation import EpisodeDraw, episode, vary_waypoints
 
 
 class TruePoses:
@@ -84,16 +85,21 @@ def deep_contacts(env):
 
 
 def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
-            trace=False):
+            trace=False, *, mode="public-only"):
     check_seed(seed)
-    obs = env.reset(seed, {"profile": "public"})
+    draw = EpisodeDraw.from_seed(seed, mode)
+    with episode(env, seed, draw) as obs:
+        return _run(env, skill, seed, position_mm, rotation_deg, sink, trace,
+                    draw, obs)
+
+
+def _run(env, skill, seed, position_mm, rotation_deg, sink, trace, draw, obs):
     poses = TruePoses(env)
     source = (NoisyPoses(poses, seed, position_mm, rotation_deg)
               if position_mm or rotation_deg else poses)
     arm = ArmController(env.model, HOME_Q, cell.BASE_Z)
-    speed = np.random.default_rng([seed, 51]).uniform(0.8, 1.0)
     if sink:
-        sink.start(env, seed, speed)
+        sink.start(env, seed, draw.speed)
     deep_runs = {}
     longest = 0
     clamped = False
@@ -105,6 +111,9 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
         waypoints = SKILLS[skill](source)
     else:
         waypoints = SKILLS[skill](source, variant=env.variant)
+    waypoints = vary_waypoints(waypoints, draw)
+    recovery = False
+    corrected = False
     while True:
         try:
             waypoint = next(waypoints)
@@ -115,11 +124,11 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
             break
         phase = waypoint.phase
         try:
-            commands = list(arm.moves(waypoint, speed))
+            commands = list(arm.moves(waypoint, draw.speed))
         except ValueError as exc:
             reason = str(exc)
             break
-        for active_waypoint, dq in commands:
+        for index, (active_waypoint, dq) in enumerate(commands, 1):
             max_delta = max(max_delta, float(np.abs(dq).max()))
             if max_delta > 0.045:
                 raise ValueError("Expert exceeded the 0.045 rad joint limit")
@@ -127,6 +136,9 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
                 sink.before(env, obs, active_waypoint)
             before = env.target.copy()
             result = env.step(JointDelta(dq.tolist(), active_waypoint.gripper))
+            recovery |= active_waypoint.recovery_step == "offset"
+            corrected |= (active_waypoint.recovery_step == "correction"
+                          and index == len(commands))
             clamped |= bool(any(result.limits["speed_scaled"].values()))
             clamped |= not np.allclose(env.target - before, dq, atol=1e-12,
                                        rtol=0)
@@ -156,7 +168,10 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
         reasons.append("penetration")
     if env.last_eval and not env.last_eval.decoys_clear:
         reasons.append("decoy")
-    return dict(skill=skill, seed=seed, position_mm=position_mm,
+    return dict(**draw.metadata(), recovery=recovery,
+                recovery_corrected=corrected, room=env.episode.room,
+                clutter_count=len(env.active_clutter),
+                skill=skill, seed=seed, position_mm=position_mm,
                 start_states=env.start_states, variant=env.variant,
                 order=[g.part for g in env.task.goals],
                 goal_status=[g.met for g in env.last_eval.goals]
