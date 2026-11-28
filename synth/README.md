@@ -111,6 +111,12 @@ use fresh part estimates. Multi-part scenes use fixture clearance
 when choosing a grasp. They allow one new grasp after a missed lift.
 The `regrasp` flag marks intermediate staging or recovery waypoints.
 
+The arm controller checks the wrist limit on elevated approach, transport
+and retreat moves. If that limit blocks IK, it plans a lift to at least
+405 mm above the tabletop and turns the wrist there. It sends the turn
+through the ordinary bounded joint-delta interface. The simulator
+controls the episode deadline and supplies the success flag.
+
 ## Load and check the slice
 
 ```python

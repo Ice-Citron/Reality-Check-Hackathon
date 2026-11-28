@@ -99,3 +99,31 @@
   with networking disabled. Both runs completed the two placements.
   The contact filter rejected the zero-noise run and accepted the
   3 mm / 3 degree run.
+
+## M2 · release check
+
+- Group D passed 279/360 after the pocket correction. Group C repeated
+  at 48/48. A nut-first paired demonstration at seed 16015 contains
+  431 frames. Stock LeRobot, all actions, both target labels, policy
+  images and the three-view video passed the integration check.
+- Group E uses byte-identical copies of the two public tasks.
+  On the first panel the tray task passed 32/32. The fixture task
+  passed 24/32. Four inspected failed traces reached wrist 3's limit.
+- The controller now checks an equivalent wrist angle when high approach,
+  transport or retreat hits that limit. It raises the tool before a
+  bounded wrist turn. The episode time limit still applies.
+- Final panels: A 125/128 (125 usable), B 68/72 (66), C 48/48 (47),
+  D 299/360 (265), E 63/64 (53). Total: 603/672 simulator successes.
+  The contact filter rejected 47. No trial triggered a clamp.
+  All 248 single-part trials reproduced their steps, scores and filters.
+- Final public tray: 32/32. Final public fixture: 31/32, 21 usable.
+  Replaying the earlier fixture panel with the final controller produced
+  25/32, 17 usable. Leaning bolt plus on-edge nut passed 4/8 there.
+- On the primary panels, 12/72 paired order/start combinations fell
+  below 60%. All involved an on-edge M24 or M36 nut. IK reach remains
+  the most common failure in those combinations. Median single-bolt
+  insertion took 25.52 s, above the 8–15 s target.
+- Trial data and the per-skill, per-order and per-start CSV live under
+  `~/hackathon/synth_out/m2/`. See `REPORT.md` there for all results.
+  The M2 benchmarks use the public base variation. Only the paired
+  recorder check wrote a new LeRobot dataset during this milestone.

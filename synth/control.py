@@ -1,8 +1,12 @@
 """Offline damped least-squares control on a private kinematics state."""
 
+from dataclasses import replace
+
 import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
+
+from .poses import Pose
 
 
 class ArmController:
@@ -15,8 +19,8 @@ class ArmController:
         self.limits = model.jnt_range[:6]
         self.jac = np.zeros((6, model.nv))
 
-    def solve(self, tcp):
-        q = self.q.copy()
+    def solve(self, tcp, initial=None):
+        q = self.q.copy() if initial is None else initial.copy()
         for _ in range(110):
             self.data.qpos[:6] = q
             mujoco.mj_kinematics(self.model, self.data)
@@ -35,8 +39,54 @@ class ArmController:
             q = np.clip(q, *self.limits.T)
         raise ValueError("Waypoint beyond local IK reach")
 
+    def pose_at(self, q):
+        self.data.qpos[:6] = q
+        mujoco.mj_kinematics(self.model, self.data)
+        pos = self.data.site_xpos[self.site].copy() - self.base
+        rot = self.data.site_xmat[self.site].reshape(3, 3).copy()
+        return Pose(pos, rot)
+
+    def moves(self, waypoint, speed):
+        try:
+            dest = self.solve(waypoint.tcp)
+        except ValueError:
+            wrist = self.data.qpos[5]
+            limit = self.limits[5, int(wrist > 0)]
+            if abs(wrist - limit) > 0.001 or waypoint.phase not in (
+                    "approach", "transport", "retreat"):
+                raise
+            current = self.pose_at(self.q)
+            high = current.pos.copy()
+            high[2] = max(high[2], 0.405 - self.base[2])
+            safe = replace(waypoint, tcp=Pose(high, current.rot))
+            raised = self.solve(safe.tcp)
+            alternate = raised.copy()
+            alternate[5] -= np.sign(wrist) * 2 * np.pi
+            alternate[5] = np.clip(alternate[5], *self.limits[5])
+            dest = self.solve(waypoint.tcp, alternate)
+            # Turn the wrist at clearance, then descend with legal joints.
+            turn = raised.copy()
+            turn[5] = dest[5]
+            for dq in self.joint_steps(raised, speed, 4):
+                yield safe, dq
+            turned = replace(safe, tcp=self.pose_at(turn))
+            travel = turn[5] - raised[5]
+            n = int(np.ceil(abs(travel) / (0.044 * speed))) + 6
+            i = np.arange(1, n + 1)
+            ramp = np.minimum(1., np.minimum(i, n + 1 - i) / 6.)
+            for angle in travel * ramp / ramp.sum():
+                dq = np.zeros(6)
+                dq[5] = angle
+                self.q += dq
+                yield turned, dq
+        for dq in self.joint_steps(dest, speed, waypoint.settle_steps):
+            yield waypoint, dq
+
     def trajectory(self, waypoint, speed):
-        dest = self.solve(waypoint.tcp)
+        for _, dq in self.moves(waypoint, speed):
+            yield dq
+
+    def joint_steps(self, dest, speed, settle_steps):
         delta = dest - self.q
         # Cubic ease-in/out has a peak derivative of 1.5.
         n = max(1, int(np.ceil(1.5 * max(abs(delta)) / (0.044 * speed))))
@@ -47,5 +97,5 @@ class ArmController:
             step = target - self.q
             self.q = target
             yield step
-        for _ in range(waypoint.settle_steps):
+        for _ in range(settle_steps):
             yield np.zeros(6)

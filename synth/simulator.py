@@ -116,25 +116,25 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
             break
         phase = waypoint.phase
         try:
-            commands = list(arm.trajectory(waypoint, speed))
+            commands = list(arm.moves(waypoint, speed))
         except ValueError as exc:
             reason = str(exc)
             break
-        for dq in commands:
+        for active_waypoint, dq in commands:
             max_delta = max(max_delta, float(np.abs(dq).max()))
             if max_delta > 0.045:
                 raise ValueError("Expert exceeded the 0.045 rad joint limit")
             if sink:
-                sink.before(env, obs, waypoint)
+                sink.before(env, obs, active_waypoint)
             before = env.target.copy()
-            result = env.step(JointDelta(dq.tolist(), waypoint.gripper))
+            result = env.step(JointDelta(dq.tolist(), active_waypoint.gripper))
             clamped |= bool(any(result.limits["speed_scaled"].values()))
             clamped |= not np.allclose(env.target - before, dq, atol=1e-12,
                                        rtol=0)
             deep_runs = {p: deep_runs.get(p, 0) + 1 for p in deep_contacts(env)}
             longest = max(longest, *deep_runs.values(), 0)
             if sink:
-                sink.after(result, dq, waypoint)
+                sink.after(result, dq, active_waypoint)
             obs = result.obs
             if result.done:
                 break
@@ -149,6 +149,8 @@ def rollout(env, skill, seed, position_mm=0., rotation_deg=0., sink=None,
     reasons = [reason] if reason else []
     if not success:
         reasons.append("simulator_unsuccessful")
+        if result and result.done and env.step_count >= env.spec.episode_length:
+            reasons.append("step_limit")
     if clamped:
         reasons.append("clamped")
     if longest > 5:
