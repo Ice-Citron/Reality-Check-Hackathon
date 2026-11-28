@@ -47,7 +47,7 @@ def engine_image(url, supplied):
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-set", required=True,
-                        choices=["screening", "full", "holdout"])
+                        choices=["screening", "full", "holdout", "hunt"])
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--repo", type=Path)
     modes.add_argument("--policy-url")
@@ -89,6 +89,24 @@ def parse_args():
     return args
 
 
+def seed_selection(name, published, release):
+    if name != "hunt":
+        series = SETS[name]
+        return list(series), f"{series.start}-{series.stop - 1}"
+    from hunt import DEST
+    from seed_table import release_hash
+    data = load_json(DEST)
+    if (published != data["pack_source"]
+            or release_hash(release) != data["release_sha256"]):
+        raise ValueError("Rebuild the hunt design for this pack.")
+    seeds = data["seeds"]
+    if (not seeds or len(seeds) != len(set(seeds))
+            or any(type(s) is not int or s not in SETS["hunt_pool"]
+                   for s in seeds)):
+        raise ValueError("Invalid hunt seed selection.")
+    return seeds, ",".join(map(str, seeds))
+
+
 def run(args):
     pack = pack_path()
     python = pack / "runner/.venv/bin/python"
@@ -108,6 +126,8 @@ def run(args):
     tags = []
     if args.pose_source not in {"camera", "none"}:
         tags.append("not a real score")
+    if args.seed_set == "hunt":
+        tags.append("chosen hunt sample, not a score estimate")
     if args.max_steps:
         tags.append("step-capped diagnostic")
     label = " / ".join(tags) or "public practice"
@@ -116,8 +136,9 @@ def run(args):
     for tag in tags:
         run_id += f" [{tag}]"
     folder = OUT / "runs" / run_id
-    series = SETS[args.seed_set]
-    seed_arg = f"{series.start}-{series.stop - 1}"
+    published = (pack / "PUBLISHED_FROM").read_text().strip()
+    release = load_json(pack / "runtime/release.json")
+    series, seed_arg = seed_selection(args.seed_set, published, release)
     journal = folder / "journals"
     cmd = [str(python), "-m"]
     if args.repo:
@@ -133,7 +154,6 @@ def run(args):
             "--seeds", seed_arg, "--judged", "--journal-dir", str(journal)]
     if args.max_steps:
         cmd += ["--max-steps", str(args.max_steps)]
-    published = (pack / "PUBLISHED_FROM").read_text().strip()
     meta = {
         "run_id": run_id, "name": args.name, "label": label,
         "seed_set": args.seed_set, "seeds": list(series), "tasks": args.tasks,
@@ -146,8 +166,7 @@ def run(args):
                               "operator-declared" if repo else "unavailable"),
         "weights_dir": str(weights) if weights else None,
         "hf_revision": args.hf_revision,
-        "pack": {"published_from": published,
-                 "release": load_json(pack / "runtime/release.json")},
+        "pack": {"published_from": published, "release": release},
         "engine_url": args.engine, "engine_image_id": image,
         "engine_container_id": container, "machine": platform.node(),
         "platform": platform.platform(), "command": cmd,
