@@ -13,8 +13,10 @@ Modal A100-80GB. These are public rehearsal scores, not leaderboard scores.
 - Checkpoint: `rc-hackathon-data:/pi0-finetune/pi0-real-93-seed-0/weights/pi0`.
   The saved processors' seven state and seven action means and standard
   deviations match the dataset metadata.
-- Published weights: [`Sahana16/rc-qwen-pi0-weights` at `39327378`](https://huggingface.co/Sahana16/rc-qwen-pi0-weights/tree/39327378d13df407231fc4b55b61cbfb1f955a65/pi0).
-  The previously submitted revision is unchanged and still reachable.
+- Published weights: [`Sahana16/rc-qwen-pi0-weights` at `56f6d870`](https://huggingface.co/Sahana16/rc-qwen-pi0-weights/tree/56f6d87016b380b3bbe654bb7c3e4521f1cf9fe5/pi0).
+  All eight inference files, including the tokenizer artifact, match the
+  rehearsed volume export by SHA-256. The previously submitted revision is
+  unchanged and still reachable.
 - Training: 3,000 updates, batch size 8, seed 0, bf16 mixed precision,
   gradient checkpointing, and a frozen PaliGemma backbone. The Gemma
   action expert and projections account for 578 million trainable parameters
