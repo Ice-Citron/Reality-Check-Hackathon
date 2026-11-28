@@ -12,9 +12,50 @@ Config-driven dual-system inference pipeline for the Reality Check Hackathon (UR
 - `inference/telemetry.py` — logs inputs (with saved JPEG refs), outputs, CUDA-synced latency vs. the 90 s `/act` budget, and combined CPU RSS + GPU peak memory to JSONL on a Modal Volume.
 - `inference/pipeline.py` — `DualSystemPolicy(rc_sdk.policy.Policy)`.
 - `modal_app/eval_app.py` — runs `DualSystemPolicy` on a Modal `A100-80GB` using the judged image (`ghcr.io/lucasucal/rc-policy:v13`) and persists logs to the `rc-hackathon-data` volume.
+- `modal_app/judging_rehearsal_app.py` — downloads the pinned public weights, then runs and films both public MuJoCo tasks with the offline judged runtime.
 - `tests/test_pipeline.py` — local unit & schema v3 contract tests.
 
 ## Quickstart
+
+### Public judging rehearsal and MP4 download
+
+From the repository root, with Modal 1.6.4 or later authenticated to the
+`venkatesh-sahana1606` workspace:
+
+```sh
+modal run --detach training-ideas/modal_app/judging_rehearsal_app.py::app.main --run-id my-rehearsal --reps 1
+modal volume get rc-judging-rehearsal-runs /my-rehearsal ./rehearsal_videos
+```
+
+Use a new run ID each time. Set `--reps 4` for four public seeds per task. The
+online staging function downloads the public Hugging Face commit without
+credentials and stores it in `rc-hackathon-data`. To select another commit of the
+same model repo, set `RC_REHEARSAL_WEIGHTS_REVISION` to its full SHA before running.
+
+The offline function mounts that snapshot read-only at `/weights`, uses
+`/scratch` for policy caches and temporary files, and runs the submission over
+HTTP with the published v13 runtime. The official episode runner enforces
+60 simulated seconds and a cumulative 90-second `/act` budget per repetition.
+Each MP4 shows MuJoCo's left view in simulation time, not wall-clock time.
+`report.json` records scores, seeds, episode ends, and video filenames, plus
+latencies for `/act` calls recorded by the judging runner (mean/p50/p95/max),
+charged time against 90 s,
+and sampled peak memory per repetition. CPU memory is the summed policy-process
+tree RSS, and GPU memory is the used memory of the dedicated GPU from
+`nvidia-smi` (including allocator cache). The 0.5 s samples can miss brief peaks.
+The report also links successful real-world examples from the pinned
+`w3joe/reality-check-dataset` annotations: one tray example, and separate bolt
+and nut examples for the combined fixture task. No recorded robot actions are
+fed to the policy or replayed in the simulator.
+
+This is a public rehearsal, not an official score: it uses public seeds rather
+than the judging seeds, an A100-80GB by default rather than the judging GPU,
+and local HTTP inside one network-blocked Modal container rather than the
+judge's separate containers and read-only policy root filesystem. Isaac Sim is
+a separate simulator; matching the robot, fixture, cameras and action/observation
+contract there would require a separate port and would not recreate the MuJoCo score.
+
+See [shared rehearsal results](results/) for the recorded episodes and video viewer.
 
 ### 1. Local unit & contract tests
 ```sh
