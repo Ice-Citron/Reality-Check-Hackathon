@@ -38,6 +38,10 @@ def compare(folder_a, folder_b):
         raise ValueError("Pack versions differ.")
     if set(ma["tasks"]) != set(mb["tasks"]):
         raise ValueError("Task sets differ. Each episode needs its pair.")
+    for task in ma["tasks"]:
+        if ((ma.get("proxy_tasks") or {}).get(task) !=
+                (mb.get("proxy_tasks") or {}).get(task)):
+            raise ValueError("Proxy task specifications differ.")
     tasks, seeds = sorted(ma["tasks"]), sorted(ma["seeds"])
     layout = {"tasks": tasks, "seeds": seeds}
     ra, rb = (load_json(f / "raw.json") for f in (folder_a, folder_b))

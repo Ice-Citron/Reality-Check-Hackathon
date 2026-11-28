@@ -273,16 +273,22 @@ def report(folder):
             scope = ("Public-task mean" if set(meta["tasks"]) == set(PUBLIC)
                      else "Selected public-task mean")
             points = payload["total"]
+            if meta.get("proxy_pack"):
+                scope = "Team proxy mean"
             lines += ["", f"**{scope}: {points:.2f} points{qualifier}** "
                       f"(95% bootstrap interval {ci}).",
                       "", f"Four repetitions per task gave a middle 90% "
                       f"range of **{draws} points{qualifier}** in simulated "
-                      "public draws.",
-                      "", "These estimates cover the selected public tasks "
-                      "only. The organisers keep the judged randomisation "
-                      "profile private. Hidden tasks carry 75% and have no "
-                      "observations here."]
-            if meta["seed_set"] == "screening":
+                      "practice draws."]
+            if meta.get("proxy_pack"):
+                lines += ["", "These are team-authored tasks. Their mean can "
+                          "stand in for the unknown hidden-task term."]
+            else:
+                lines += ["", "These estimates cover the selected public tasks "
+                          "only. The organisers keep the judged randomisation "
+                          "profile private. Hidden tasks carry 75% and have no "
+                          "observations here."]
+            if meta["seed_set"] == "screening" and not meta.get("proxy_pack"):
                 lines += ["", "Development screening. The team quotes the "
                           "80-seed full set for a policy."]
             if np.all(np.ptp(scores, axis=1) == 0):
@@ -297,9 +303,10 @@ def report(folder):
             lines += ["", "**Diagnostic run.** The table describes the "
                       "recorded episodes. Score estimates are unavailable."]
         rows = payload["episodes"]
-        lines += ["", *outcome_table(meta, payload, scores, rng, estimates),
-                  "", *conditions(meta, rows), "", *failures(rows),
-                  "", *timing(folder, payload)]
+        lines += ["", *outcome_table(meta, payload, scores, rng, estimates)]
+        if not meta.get("proxy_pack"):
+            lines += ["", *conditions(meta, rows)]
+        lines += ["", *failures(rows), "", *timing(folder, payload)]
     with atomic_path(dest) as tmp:
         tmp.write_text("\n".join(lines) + "\n")
     return dest

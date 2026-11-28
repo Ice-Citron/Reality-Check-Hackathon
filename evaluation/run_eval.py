@@ -59,6 +59,7 @@ def parse_args():
     parser.add_argument("--pose-source", required=True,
                         help="true, noisy:<millimetres>, camera or none")
     parser.add_argument("--tasks", nargs="+", help="Space- or comma-separated")
+    parser.add_argument("--proxy-pack", type=Path, help="Staged team task pack")
     parser.add_argument("--engine", default="http://127.0.0.1:8090")
     parser.add_argument("--engine-image-id", help="For a remote engine")
     parser.add_argument("--gpus", help="Policy image GPU selection, e.g. none")
@@ -82,9 +83,18 @@ def parse_args():
     if not re.fullmatch(r"(camera|none|true|noisy:(\d+(\.\d+)?|\.\d+))",
                         args.pose_source):
         parser.error("invalid --pose-source")
-    tasks = [s for v in args.tasks or PUBLIC for s in v.split(",") if s]
-    if not tasks or len(set(tasks)) != len(tasks) or set(tasks) - set(PUBLIC):
-        parser.error("select distinct public tasks: " + ", ".join(PUBLIC))
+    allowed = PUBLIC
+    args.proxy_specs = None
+    if args.proxy_pack:
+        from proxy import pack_info
+        args.proxy_pack = args.proxy_pack.expanduser().resolve(strict=True)
+        args.proxy_specs = pack_info(args.proxy_pack)
+        allowed = tuple(sorted(args.proxy_specs))
+        if args.seed_set == "hunt":
+            parser.error("the hunt design covers the public tasks only")
+    tasks = [s for v in args.tasks or allowed for s in v.split(",") if s]
+    if not tasks or len(set(tasks)) != len(tasks) or set(tasks) - set(allowed):
+        parser.error("select distinct tasks from " + ", ".join(allowed))
     args.tasks = tasks
     return args
 
@@ -122,8 +132,17 @@ def run(args):
     if repo:
         dirty = bool(command("git", "status", "--porcelain", cwd=repo))
     image, container = engine_image(args.engine, args.engine_image_id)
+    if container and args.proxy_pack:
+        mounts = json.loads(command("docker", "inspect", "-f",
+                                    "{{json .Mounts}}", container))
+        if not any(m["Destination"] == "/packs" and
+                   Path(m["Source"]) == args.proxy_pack for m in mounts):
+            raise ValueError("Engine /packs mount differs from --proxy-pack.")
     start = utc_now()
     tags = []
+    if args.proxy_pack:
+        from proxy import LABEL
+        tags.append(LABEL)
     if args.pose_source not in {"camera", "none"}:
         tags.append("not a real score")
     if args.seed_set == "hunt":
@@ -166,6 +185,8 @@ def run(args):
                               "operator-declared" if repo else "unavailable"),
         "weights_dir": str(weights) if weights else None,
         "hf_revision": args.hf_revision,
+        "proxy_pack": str(args.proxy_pack) if args.proxy_pack else None,
+        "proxy_tasks": args.proxy_specs,
         "pack": {"published_from": published, "release": release},
         "engine_url": args.engine, "engine_image_id": image,
         "engine_container_id": container, "machine": platform.node(),
