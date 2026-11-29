@@ -132,7 +132,7 @@ def process(argv: list[str], *, cwd: Path, env: dict, log: Path, **kwargs):
 
 def run(output: Path, seeds: list[int], metadata: dict, *, disable_planner: bool = False,
         tasks: tuple[str, ...] = TASKS, room: str | None = None, renderer: str = "osmesa",
-        act_timeout: float = 90, weights_subdir: str = "pi0") -> dict:
+        act_timeout: float = 90, weights_subdir: str = "pi0", box_stop: bool = False) -> dict:
     sys.path.insert(0, str(TOOLS / "runner"))
     from rc_runner.engine_client import EngineClient
     from rc_runner.episode import EpisodeSettings, run_episode
@@ -186,7 +186,11 @@ def run(output: Path, seeds: list[int], metadata: dict, *, disable_planner: bool
         policy_env["RC_DISABLE_PLANNER"] = "1"
         metadata = {**metadata, "planner_disabled": True}
     with ExitStack() as stack, ExitStack() as policy_stack:
-        stack.enter_context(process([sys.executable, "-m", "rc_engine", "--tasks", ",".join(tasks)],
+        # rc_box_stop adds the real UR12e protective stop (safety box, J1/J3, 0.6 m/s flange) to the engine.
+        engine_module = "rc_box_stop" if box_stop else "rc_engine"
+        if box_stop:
+            metadata = {**metadata, "protective_stop": "safety box, J1/J3, 0.6 m/s flange"}
+        stack.enter_context(process([sys.executable, "-m", engine_module, "--tasks", ",".join(tasks)],
                                     cwd=TOOLS / "engine", env=engine_env, log=output / "engine.log"))
         engine = RecordingEngine(ENGINE_URL)
         stack.callback(engine.close)
@@ -281,10 +285,12 @@ def main() -> None:
     parser.add_argument("--renderer", choices=("egl", "osmesa"), default="osmesa")
     parser.add_argument("--act-timeout", type=float, default=90)
     parser.add_argument("--weights-subdir", choices=("pi0", "pi05", "."), default="pi0")
+    parser.add_argument("--box-stop", action="store_true", help="End repetitions on the UR12e protective stop")
     args = parser.parse_args()
     run(args.output, [int(seed) for seed in args.seeds.split(",")], json.loads(args.metadata),
         disable_planner=args.disable_planner, tasks=tuple(args.tasks.split(",")), room=args.room,
-        renderer=args.renderer, act_timeout=args.act_timeout, weights_subdir=args.weights_subdir)
+        renderer=args.renderer, act_timeout=args.act_timeout, weights_subdir=args.weights_subdir,
+        box_stop=args.box_stop)
 
 
 if __name__ == "__main__":

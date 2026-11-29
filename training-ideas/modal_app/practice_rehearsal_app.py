@@ -42,6 +42,7 @@ image = (
     .add_local_dir(PRACTICE / "practice", "/opt/rehearsal/runner/practice")
     .add_local_file(PRACTICE / "runtime/release.json", "/opt/rehearsal/release.json")
     .add_local_file(ROOT / "training-ideas/scripts/run_judging_rehearsal.py", "/opt/rehearsal/run.py")
+    .add_local_file(ROOT / "training-ideas/rehearsal/rc_box_stop.py", "/opt/rehearsal/engine/rc_box_stop.py")
 )
 
 
@@ -63,7 +64,7 @@ def evaluate(archive: bytes, revision: str, task: str, seed: int, room: str,
 def evaluate_case(archive: bytes, revision: str, task: str, seed: int, room: str,
                   renderer: str, checkpoint: int | None = None,
                   hf_revision: str = REVISION, weights_subdir: str = "pi0",
-                  retry: bool = False) -> dict:
+                  retry: bool = False, box_stop: bool = False) -> dict:
     submission = Path("/submission")
     submission.mkdir(exist_ok=True)
     subprocess.run(["tar", "-x", "-C", str(submission)], input=archive, check=True)
@@ -85,6 +86,8 @@ print("Final submission tree SHA256:", tree_sha256(tree))
     root = Path("/scratch/rehearsal-runs")
     if hf_revision == SUBMISSION_PI05_REVISION:
         root = root / f"hf-{hf_revision}"
+    if box_stop:
+        root = root / "box-stop"
     if retry:
         root = root / "osmesa-retry"
     if checkpoint is not None:
@@ -117,6 +120,8 @@ print("Final submission tree SHA256:", tree_sha256(tree))
             "--renderer", renderer, "--act-timeout", "10", "--metadata", json.dumps(metadata)]
     if room:
         argv.extend(["--room", room])
+    if box_stop:
+        argv.append("--box-stop")
     argv.extend(["--weights-subdir", "." if checkpoint is not None else weights_subdir])
     check = subprocess.run([py, "-c", preflight], capture_output=True, text=True)
     (output / "checks.log").write_text(check.stdout + check.stderr)
@@ -188,9 +193,9 @@ def submission_pi05_function(concurrency: int, gpu: list[str]):
 
 @submission_pi05_function(5, ["L40S", "H100", "A100-80GB"])
 def evaluate_submit_pi05(archive: bytes, revision: str, task: str, seed: int, room: str, renderer: str,
-                         retry: bool = False) -> dict:
+                         retry: bool = False, box_stop: bool = False) -> dict:
     return evaluate_case(archive, revision, task, seed, room, renderer,
-                         hf_revision=SUBMISSION_PI05_REVISION, weights_subdir="pi05", retry=retry)
+                         hf_revision=SUBMISSION_PI05_REVISION, weights_subdir="pi05", retry=retry, box_stop=box_stop)
 
 
 @submission_pi05_function(1, ["H100", "L40S", "A100-80GB"])
@@ -265,7 +270,7 @@ def pi05_bundle() -> bytes:
 @app.local_entrypoint()
 def main(repo: str = "", renderer: str = "egl", retry_fixture_cell: bool = False,
          pi05: bool = False, smoke: bool = False, checkpoint: int = 0,
-         hub_revision: str = "", submission_pi05: bool = False) -> None:
+         hub_revision: str = "", submission_pi05: bool = False, box_stop: bool = False) -> None:
     if hub_revision:
         if not (pi05 and smoke) or checkpoint or len(hub_revision) != 40 or any(
             char not in "0123456789abcdef" for char in hub_revision
@@ -314,7 +319,7 @@ def main(repo: str = "", renderer: str = "egl", retry_fixture_cell: bool = False
     if smoke:
         (smoke_submit_pi05 if submission_pi05 else selftest_submit_pi0).remote(archive)
         return
-    matrix = [(archive, revision, task, seed, room, renderer)
+    matrix = [(archive, revision, task, seed, room, renderer, False, box_stop)
               for room in ("", "real_cell") for task in TASKS for seed in range(4)]
     if retry_fixture_cell:
         matrix = [case for case in matrix if case[2:5] in {
@@ -324,6 +329,8 @@ def main(repo: str = "", renderer: str = "egl", retry_fixture_cell: bool = False
     print(f"Launching {len(matrix)} practice repetitions from {revision} → {RESULTS}:/practice-{revision}",
           flush=True)
     failed = []
+    if box_stop and not submission_pi05:
+        raise ValueError("--box-stop is wired for --submission-pi05")
     evaluate_repo = evaluate_submit_pi05 if submission_pi05 else evaluate
     for report in evaluate_repo.starmap(matrix, return_exceptions=True, order_outputs=False):
         if isinstance(report, Exception):
