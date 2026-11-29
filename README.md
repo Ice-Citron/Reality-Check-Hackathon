@@ -6,6 +6,9 @@ It tracks a grasped part from the measured palm pose until release.
 The placement skills use gripper and height feedback to check grasps and
 search for a seat when an insertion stops high.
 
+Both checkpoints and their configs share one local folder.
+See [weights/perception](weights/perception/) for the files and download links.
+
 ## Submit in EngineExchange
 
 | Field | Value |
