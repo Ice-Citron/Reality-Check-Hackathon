@@ -1,0 +1,49 @@
+{
+  "task_id": "washer_m33_to_tray",
+  "kind": "tabletop",
+  "visibility": "public",
+  "instructions": [
+    "Place the washer in the tray.",
+    "Put the washer in the tray.",
+    "Set the washer in the tray.",
+    "Pick up and place the washer in the tray.",
+    "Move the washer in the tray.",
+    "Transfer the washer in the tray."
+  ],
+  "parts": [
+    {
+      "id": "washer",
+      "part": "washer_m33",
+      "spawn": {
+        "xy": [
+          0.72,
+          -0.22
+        ],
+        "jitter": [
+          0.05,
+          0.05
+        ],
+        "yaw_deg": 0,
+        "yaw_jitter_deg": 180,
+        "pose": "lying"
+      }
+    }
+  ],
+  "goals": [
+    {
+      "part": "washer",
+      "seat": "tray"
+    }
+  ],
+  "clutter": [
+    {
+      "part": "nut_m12"
+    },
+    {
+      "part": "nut_m16"
+    },
+    {
+      "part": "nut_m20"
+    }
+  ]
+}

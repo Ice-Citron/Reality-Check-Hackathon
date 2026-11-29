@@ -1,0 +1,10 @@
+mujoco==4.0.1
+numpy==2.2.6
+opencv-contrib-python-headless==4.13.0.92
+pillow==13.0.0
+pyarrow==26.0.1
+safetensors==0.8.0
+scipy==1.18.1
+timm==1.0.31
+torch==2.14.1
+torchvision==0.29.1
