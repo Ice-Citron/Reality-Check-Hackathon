@@ -3,11 +3,14 @@
 import unittest
 from types import SimpleNamespace
 
+import mujoco
 import numpy as np
 
+from synth.control import ArmController, MAX_FLANGE_STEP_M
 from .camera_poses import yaw_matrix
+from .kinematics import BASE_Z, HOME_Q, arm_model
 from .tracked_control import TrackedControl
-from .tracked_poses import EmptyGrasp, PARK, SCAN_FRAMES, TrackedPoses
+from .tracked_poses import EmptyGrasp, PARK, PARKS, SCAN_FRAMES, TrackedPoses
 
 
 class Camera:
@@ -48,6 +51,32 @@ class TrackingTest(unittest.TestCase):
             self.poses.update(frame(centre=(x, -.03, -.14), seen=seen))
             self.poses.sample()
         self.poses.finish_scan()
+
+    def test_scan_routes_respect_cell_and_flange_speed_limits(self):
+        model = arm_model()
+        data = mujoco.MjData(model)
+        bodies = model.jnt_bodyid[:6]
+        for scan_pose in PARKS:
+            arm = ArmController(model, HOME_Q, BASE_Z)
+            q = np.array(HOME_Q)
+            data.qpos[:6] = q
+            mujoco.mj_kinematics(model, data)
+            flange = data.xpos[bodies[-1]].copy()
+            for destination in (scan_pose, np.array(HOME_Q)):
+                for dq in arm.joint_steps(destination, .9, 0):
+                    q += dq
+                    data.qpos[:6] = q
+                    mujoco.mj_kinematics(model, data)
+                    points = data.xpos[bodies] - [0., 0., BASE_Z]
+                    self.assertTrue((points >= [-.50, -.60, -.20]).all())
+                    self.assertTrue((points <= [.95, .45, np.inf]).all())
+                    self.assertLessEqual(abs(q[0] - HOME_Q[0]), np.pi / 2)
+                    self.assertTrue(-160 <= np.rad2deg(q[2]) <= -30)
+                    current = data.xpos[bodies[-1]]
+                    self.assertLessEqual(np.linalg.norm(current - flange),
+                                         MAX_FLANGE_STEP_M + 1e-6)
+                    flange = current.copy()
+                np.testing.assert_allclose(q, destination, atol=1e-10)
 
     def test_rotated_palm_median_release_and_occluded_seat(self):
         self.scan()

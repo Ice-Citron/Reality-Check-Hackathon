@@ -94,15 +94,24 @@ def grasp_pose(p, body, seat=None, retry=False):
                 face = axis if axis[0] >= 0 else -axis
                 if seat is not None and face @ (seat.pos - body.pos) < 0:
                     face = -face
-                approach = 0.60 * face - 0.80 * UP
-                approach /= np.linalg.norm(approach)
-                close = np.cross(face, UP)
+                # Either face permits the same grasp. Keep the flange
+                # inside the cell when the preferred face puts it outside.
+                approaches = .60 * np.stack((face, -face)) - .80 * UP
+                approaches /= np.linalg.norm(approaches, axis=1)[:, None]
+                depth = .126
+                flange = body.pos - (depth + .1314) * approaches
+                x, y = flange[:, 0], flange[:, 1]
+                margin = np.minimum.reduce((.95 - x, x + .50,
+                                            .45 - y, y + .60))
+                side = 1 if margin[0] < .025 and margin[1] > margin[0] else 0
+                approach = approaches[side]
+                close = np.cross(approach, UP)
                 close /= np.linalg.norm(close)
                 rot = np.column_stack((np.cross(close, approach),
                                        close, approach))
                 if seat is not None and rot[:, 0] @ (seat.pos - body.pos) < 0:
                     rot[:, :2] *= -1
-                return Pose(body.pos - 0.126 * approach, rot)
+                return Pose(body.pos - depth * approach, rot)
             rot = top_down(np.cross(axis, UP), LEFT)
             depth = 0.112
         else:

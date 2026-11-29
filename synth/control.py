@@ -9,6 +9,11 @@ from scipy.spatial.transform import Rotation
 from .poses import Pose
 
 
+# Control ticks last 50 ms. A 20 mm command leaves servo tracking margin
+# below the public 0.6 m/s instantaneous flange-speed limit.
+MAX_FLANGE_STEP_M = 0.020
+
+
 class ArmController:
     def __init__(self, model, home, base_z):
         self.model = model
@@ -18,6 +23,9 @@ class ArmController:
         self.q = np.array(home)
         self.limits = model.jnt_range[:6]
         self.jac = np.zeros((6, model.nv))
+        # The tool flange and the last wrist joint have the same origin.
+        self.flange = int(model.jnt_bodyid[5])
+        self.flange_jac = np.zeros((3, model.nv))
 
     def solve(self, tcp, initial=None):
         q = self.q.copy() if initial is None else initial.copy()
@@ -89,6 +97,18 @@ class ArmController:
     def joint_steps(self, dest, speed, settle_steps):
         delta = dest - self.q
         travel_steps = int(np.ceil(max(abs(delta)) / (0.044 * speed)))
+        # The tool speed depends on reach and on the combined joint motion.
+        # Sample the derivative along the planned joint-space segment.
+        intervals = max(1, int(np.ceil(max(abs(delta)) / 0.12)))
+        for progress in np.linspace(0., 1., intervals + 1):
+            self.data.qpos[:6] = self.q + progress * delta
+            mujoco.mj_kinematics(self.model, self.data)
+            mujoco.mj_comPos(self.model, self.data)
+            mujoco.mj_jacBody(self.model, self.data, self.flange_jac, None,
+                              self.flange)
+            travel = np.linalg.norm(self.flange_jac[:, :6] @ delta)
+            travel_steps = max(travel_steps, int(np.ceil(
+                travel / MAX_FLANGE_STEP_M)))
         ramp = min(9, max(1, (travel_steps + 1) // 2))
         n = max(1, travel_steps + ramp - 1)
         ticks = np.arange(1, n + 1)

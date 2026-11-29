@@ -8,9 +8,9 @@ from .camera_poses import BOLTS, PlacementPoses, Pose, body_pose
 from .geometry import axis_and_hex, palm_rotation
 from .kinematics import GOAL_Q
 
-# Collision-free posture from the public clear-arm study. The fixed base stays
-# visible, but the moving links clear the parts in both views.
-PARK = np.array([-1., -1.55, -1.65, -1.365526, 1.570474, .615173307])
+# Scan on the right of home. The route to each scan pose stays inside
+# the public safety box and leaves the parts visible to both side cameras.
+PARK = np.array([-3.9, -1.05, -1.55, -1.365526, 1.570474, .615173307])
 PARKS = np.tile(PARK, (4, 1))
 PARKS[:, 0] += [0., -.12, .12, -.22]
 SCAN_FRAMES = 5
