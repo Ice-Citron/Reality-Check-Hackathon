@@ -1,8 +1,12 @@
 __pycache__/
-*.py[cod]
+*.pyc
+build/
+*.egg-info/
 .venv/
-*.safetensors
+venv/
+
+# NEVER commit weights to this repo — they live on Hugging Face.
+weights/
 *.pt
-/weights/**
-!/weights/perception/
-!/weights/perception/README.md
+*.safetensors
+*.ckpt

@@ -6,21 +6,21 @@ It tracks a grasped part from the measured palm pose until release.
 The placement skills use gripper and height feedback to check grasps and
 search for a seat when an insertion stops high.
 
-Both checkpoints and their configs share one local folder.
-See [weights/perception](weights/perception/) for the files and download links.
+The two checkpoints and their configs live in the model repository. [Model files and download links](WEIGHTS.md)
 
 ## Submit in EngineExchange
 
 | Field | Value |
 | --- | --- |
 | GitHub repository | `https://github.com/Ice-Citron/Reality-Check-Hackathon` |
-| Git revision | `analytical-policy` or its commit SHA |
+| Git revision | `feat/experiment1` or its commit SHA |
 | Hugging Face model | `https://huggingface.co/RA-1-618/reality-check-perception-stage-a` |
-| Model revision | `13631ecf6b2e85646c40c991c931914030c29078` |
+| Model branch | `experiment-1` |
+| Model revision | `4152a83341d521a051a68bd400b08d57557dc0cf` |
 
 The judge mounts the model at `/weights`. The policy loads the Stage A and
 side-camera crop checkpoints from `/weights/perception`. All motion and pose
-code runs offline in the contestant image. [Pinned model snapshot](https://huggingface.co/RA-1-618/reality-check-perception-stage-a/tree/13631ecf6b2e85646c40c991c931914030c29078)
+code runs offline in the contestant image. [Pinned model snapshot](https://huggingface.co/RA-1-618/reality-check-perception-stage-a/tree/4152a83341d521a051a68bd400b08d57557dc0cf)
 
 ## How the policy selects a skill
 

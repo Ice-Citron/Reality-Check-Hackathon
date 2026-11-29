@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from threading import Lock
 
+import torch
 from rc_sdk.policy import Policy
 from synth.control import ArmController
 from synth.placements import Placement
@@ -29,7 +30,8 @@ class Episode:
 class TrackedPolicy(Policy):
     def load(self):
         weights = Path(os.environ.get("RC_WEIGHTS_DIR", "/weights")) / "perception"
-        self.camera = CameraPoses(weights=str(weights))
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.camera = CameraPoses(weights=str(weights), device=device)
         self.model = arm_model()
         self.lock = Lock()
         self.episodes = OrderedDict()
